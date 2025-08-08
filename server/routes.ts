@@ -60,6 +60,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Create recipe category (manager only)
+  app.post("/api/recipe-categories", async (req, res) => {
+    try {
+      const { name, imageUrl, sortOrder, isActive } = req.body;
+      
+      if (!name) {
+        return res.status(400).json({ error: "Name is required" });
+      }
+
+      const category = await storage.createRecipeCategory({
+        name: name.trim(),
+        imageUrl: imageUrl || null,
+        sortOrder: sortOrder || 1,
+        isActive: isActive !== undefined ? isActive : true,
+      });
+
+      res.json(category);
+    } catch (error) {
+      console.error("Error creating recipe category:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   // Recipes by category
   app.get("/api/recipes/category/:categoryId", async (req, res) => {
     try {
@@ -399,6 +422,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(recipe);
     } catch (error) {
       console.error("Error creating recipe:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Update recipe (manager only)
+  app.patch("/api/recipes/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { name, categoryId, description, instructions, ingredients, venueType, venueIds, isActive } = req.body;
+      
+      const updates: any = {};
+      if (name !== undefined) updates.name = name.trim();
+      if (categoryId !== undefined) updates.categoryId = categoryId;
+      if (description !== undefined) updates.description = description?.trim() || null;
+      if (instructions !== undefined) updates.instructions = instructions;
+      if (ingredients !== undefined) updates.ingredients = ingredients;
+      if (venueType !== undefined) updates.venueType = venueType;
+      if (venueIds !== undefined) updates.venueIds = venueIds;
+      if (isActive !== undefined) updates.isActive = isActive;
+      
+      const updated = await storage.updateRecipe(id, updates);
+      if (!updated) {
+        return res.status(404).json({ error: "Recipe not found" });
+      }
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating recipe:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });

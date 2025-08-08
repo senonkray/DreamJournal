@@ -25,6 +25,7 @@ export interface IStorage {
 
   // Recipe categories and recipes
   getRecipeCategories(): Promise<RecipeCategory[]>;
+  createRecipeCategory(category: InsertRecipeCategory): Promise<RecipeCategory>;
   getRecipesByCategory(categoryId: string): Promise<Recipe[]>;
   getRecipesForVenue(venueId: string): Promise<Recipe[]>;
   getRecipe(id: string): Promise<Recipe | undefined>;
@@ -119,6 +120,11 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(recipeCategories)
       .where(eq(recipeCategories.isActive, true))
       .orderBy(asc(recipeCategories.sortOrder));
+  }
+
+  async createRecipeCategory(category: InsertRecipeCategory): Promise<RecipeCategory> {
+    const [newCategory] = await db.insert(recipeCategories).values(category).returning();
+    return newCategory;
   }
 
   async getRecipesByCategory(categoryId: string): Promise<Recipe[]> {

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,15 +8,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
-import type { RecipeCategory, Product } from "@shared/schema";
+import { Plus, Trash2 } from "lucide-react";
+import type { RecipeCategory, Recipe } from "@shared/schema";
 
 interface RecipeModalProps {
   isOpen: boolean;
   onClose: () => void;
+  recipe?: Recipe; // Recipe to edit (optional)
   onSuccess?: () => void;
 }
 
-export function RecipeModal({ isOpen, onClose, onSuccess }: RecipeModalProps) {
+export function RecipeModal({ isOpen, onClose, recipe, onSuccess }: RecipeModalProps) {
   const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -25,58 +27,73 @@ export function RecipeModal({ isOpen, onClose, onSuccess }: RecipeModalProps) {
   const [categoryId, setCategoryId] = useState("");
   const [description, setDescription] = useState("");
   const [instructions, setInstructions] = useState("");
-  const [ingredients, setIngredients] = useState<Array<{ productId: string; amount: string }>>([{ productId: "", amount: "" }]);
+  const [ingredients, setIngredients] = useState<Array<{ name: string; amount: string }>>([
+    { name: "", amount: "" }
+  ]);
 
-  // Load categories and products for recipe creation
+  // Reset form when recipe changes or modal opens
+  useEffect(() => {
+    if (isOpen) {
+      if (recipe) {
+        setName(recipe.name || "");
+        setCategoryId(recipe.categoryId || "");
+        setDescription(recipe.description || "");
+        setInstructions(recipe.instructions?.join('\n') || "");
+        setIngredients(
+          recipe.ingredients && recipe.ingredients.length > 0 
+            ? recipe.ingredients 
+            : [{ name: "", amount: "" }]
+        );
+      } else {
+        setName("");
+        setCategoryId("");
+        setDescription("");
+        setInstructions("");
+        setIngredients([{ name: "", amount: "" }]);
+      }
+    }
+  }, [isOpen, recipe]);
+
+  // Load categories
   const { data: categories } = useQuery<RecipeCategory[]>({
     queryKey: ["/api/recipe-categories"],
     enabled: isOpen,
   });
 
-  const { data: products } = useQuery<Product[]>({
-    queryKey: ["/api/products"],
-    enabled: isOpen,
-  });
-
-  const createRecipeMutation = useMutation({
+  const recipeRequestMutation = useMutation({
     mutationFn: async (recipeData: any) => {
-      const response = await fetch("/api/recipes", {
-        method: "POST",
+      const url = recipe ? `/api/recipes/${recipe.id}` : "/api/recipes";
+      const method = recipe ? "PATCH" : "POST";
+      
+      const response = await fetch(url, {
+        method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(recipeData),
       });
-      if (!response.ok) throw new Error("Failed to create recipe");
+      if (!response.ok) throw new Error(`Failed to ${recipe ? 'update' : 'create'} recipe`);
       return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/recipe-categories"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/recipes"] });
       toast({
-        title: "Техкарта создана",
-        description: `${name} успешно добавлена`,
+        title: recipe ? "Техкарта обновлена" : "Техкарта создана",
+        description: `${name} успешно ${recipe ? 'обновлена' : 'добавлена'}`,
       });
       onSuccess?.();
-      handleClose();
+      onClose();
     },
     onError: (error) => {
       toast({
         title: "Ошибка",
-        description: "Не удалось создать техкарту",
+        description: `Не удалось ${recipe ? 'обновить' : 'создать'} техкарту`,
         variant: "destructive",
       });
     },
   });
 
-  const handleClose = () => {
-    setName("");
-    setCategoryId("");
-    setDescription("");
-    setInstructions("");
-    setIngredients([{ productId: "", amount: "" }]);
-    onClose();
-  };
-
   const addIngredient = () => {
-    setIngredients([...ingredients, { productId: "", amount: "" }]);
+    setIngredients([...ingredients, { name: "", amount: "" }]);
   };
 
   const removeIngredient = (index: number) => {
@@ -85,7 +102,7 @@ export function RecipeModal({ isOpen, onClose, onSuccess }: RecipeModalProps) {
     }
   };
 
-  const updateIngredient = (index: number, field: 'productId' | 'amount', value: string) => {
+  const updateIngredient = (index: number, field: 'name' | 'amount', value: string) => {
     const newIngredients = [...ingredients];
     newIngredients[index][field] = value;
     setIngredients(newIngredients);
@@ -109,7 +126,7 @@ export function RecipeModal({ isOpen, onClose, onSuccess }: RecipeModalProps) {
       .filter(line => line.length > 0);
 
     // Валидация ингредиентов
-    const validIngredients = ingredients.filter(ing => ing.productId && ing.amount.trim());
+    const validIngredients = ingredients.filter(ing => ing.name.trim() && ing.amount.trim());
     if (validIngredients.length === 0) {
       toast({
         title: "Ошибка",
@@ -119,60 +136,50 @@ export function RecipeModal({ isOpen, onClose, onSuccess }: RecipeModalProps) {
       return;
     }
 
-    const ingredientsArray = validIngredients.map(ing => {
-      const product = products?.find(p => p.id === ing.productId);
-      return {
-        name: product?.name || ing.productId,
-        amount: ing.amount.trim(),
-        productId: ing.productId
-      };
-    });
-
     const recipeData = {
       name: name.trim(),
       categoryId,
       description: description.trim() || null,
       instructions: instructionsArray,
-      ingredients: ingredientsArray,
+      ingredients: validIngredients,
       venueType: "all",
       venueIds: [],
+      isActive: true,
     };
 
-    createRecipeMutation.mutate(recipeData);
+    recipeRequestMutation.mutate(recipeData);
   };
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Добавить техкарту</DialogTitle>
+          <DialogTitle>
+            {recipe ? "Редактировать рецепт" : "Добавить рецепт"}
+          </DialogTitle>
           <DialogDescription>
-            Создайте новую техкарту с ингредиентами и инструкциями приготовления
+            {recipe ? "Изменить данные рецепта" : "Создать новый рецепт"}
           </DialogDescription>
         </DialogHeader>
-        
+
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <Label htmlFor="recipeName" className="text-sm font-medium text-gray-700 dark:text-gray-300">
-              Название техкарты <span className="text-red-500">*</span>
-            </Label>
+          {/* Название */}
+          <div className="space-y-2">
+            <Label htmlFor="recipeName">Название рецепта</Label>
             <Input
               id="recipeName"
-              type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Мохито, Олд Фешн..."
-              className="mt-1"
+              placeholder="Например: Мохито классический"
               required
             />
           </div>
 
-          <div>
-            <Label htmlFor="category" className="text-sm font-medium text-gray-700 dark:text-gray-300">
-              Категория <span className="text-red-500">*</span>
-            </Label>
+          {/* Категория */}
+          <div className="space-y-2">
+            <Label htmlFor="recipeCategory">Категория</Label>
             <Select value={categoryId} onValueChange={setCategoryId} required>
-              <SelectTrigger className="mt-1">
+              <SelectTrigger>
                 <SelectValue placeholder="Выберите категорию" />
               </SelectTrigger>
               <SelectContent>
@@ -185,106 +192,90 @@ export function RecipeModal({ isOpen, onClose, onSuccess }: RecipeModalProps) {
             </Select>
           </div>
 
-          <div>
-            <Label htmlFor="description" className="text-sm font-medium text-gray-700 dark:text-gray-300">
-              Описание
-            </Label>
+          {/* Описание */}
+          <div className="space-y-2">
+            <Label htmlFor="recipeDescription">Описание (опционально)</Label>
             <Textarea
-              id="description"
+              id="recipeDescription"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Краткое описание напитка..."
-              className="mt-1"
+              placeholder="Краткое описание коктейля"
               rows={2}
             />
           </div>
 
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <Label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                Ингредиенты <span className="text-red-500">*</span>
-              </Label>
-              <Button 
-                type="button" 
-                onClick={addIngredient}
-                size="sm"
-                variant="ghost"
-                className="text-primary-600 hover:text-primary-700"
-              >
-                <span className="material-icons text-sm mr-1">add</span>
-                Добавить
-              </Button>
-            </div>
-            
-            <div className="space-y-3">
-              {ingredients.map((ingredient, index) => (
-                <div key={index} className="flex gap-2 items-end">
-                  <div className="flex-1">
-                    <Select 
-                      value={ingredient.productId} 
-                      onValueChange={(value) => updateIngredient(index, 'productId', value)}
-                    >
-                      <SelectTrigger className="h-9">
-                        <SelectValue placeholder="Выберите ингредиент" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {products?.map((product) => (
-                          <SelectItem key={product.id} value={product.id}>
-                            {product.name} ({product.unit})
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="w-24">
-                    <Input
-                      type="text"
-                      value={ingredient.amount}
-                      onChange={(e) => updateIngredient(index, 'amount', e.target.value)}
-                      placeholder="60 мл"
-                      className="h-9"
-                    />
-                  </div>
-                  {ingredients.length > 1 && (
-                    <Button
-                      type="button"
-                      onClick={() => removeIngredient(index)}
-                      size="sm"
-                      variant="ghost"
-                      className="h-9 w-9 p-0 text-red-500 hover:text-red-700"
-                    >
-                      <span className="material-icons text-sm">remove</span>
-                    </Button>
-                  )}
-                </div>
-              ))}
-            </div>
+          {/* Ингредиенты */}
+          <div className="space-y-2">
+            <Label>Ингредиенты</Label>
+            {ingredients.map((ingredient, index) => (
+              <div key={index} className="flex gap-2">
+                <Input
+                  placeholder="Название ингредиента"
+                  value={ingredient.name}
+                  onChange={(e) => updateIngredient(index, 'name', e.target.value)}
+                  className="flex-1"
+                />
+                <Input
+                  placeholder="Количество"
+                  value={ingredient.amount}
+                  onChange={(e) => updateIngredient(index, 'amount', e.target.value)}
+                  className="w-24"
+                />
+                {ingredients.length > 1 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => removeIngredient(index)}
+                    className="px-2"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                )}
+              </div>
+            ))}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={addIngredient}
+              className="w-full"
+            >
+              <Plus className="w-4 h-4 mr-2" />
+              Добавить ингредиент
+            </Button>
           </div>
 
-          <div>
-            <Label htmlFor="instructions" className="text-sm font-medium text-gray-700 dark:text-gray-300">
-              Инструкция приготовления
-            </Label>
+          {/* Инструкции */}
+          <div className="space-y-2">
+            <Label htmlFor="recipeInstructions">Инструкции приготовления</Label>
             <Textarea
-              id="instructions"
+              id="recipeInstructions"
               value={instructions}
               onChange={(e) => setInstructions(e.target.value)}
-              placeholder="Каждый шаг с новой строки:&#10;Добавьте мяту в бокал&#10;Налейте ром&#10;Долейте содовую"
-              className="mt-1"
-              rows={4}
+              placeholder="Каждый шаг с новой строки&#10;1. Первый шаг&#10;2. Второй шаг"
+              rows={6}
             />
           </div>
 
-          <div className="flex gap-3 pt-4">
-            <Button type="button" variant="outline" onClick={handleClose} className="flex-1">
+          {/* Кнопки */}
+          <div className="flex gap-2 pt-4">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              className="flex-1"
+            >
               Отмена
             </Button>
-            <Button 
-              type="submit" 
-              className="flex-1 bg-primary-500 hover:bg-primary-600" 
-              disabled={createRecipeMutation.isPending}
+            <Button
+              type="submit"
+              className="flex-1 bg-primary-500 hover:bg-primary-600"
+              disabled={recipeRequestMutation.isPending}
             >
-              {createRecipeMutation.isPending ? "Создание..." : "Создать"}
+              {recipeRequestMutation.isPending 
+                ? "Сохранение..." 
+                : recipe ? "Обновить" : "Добавить"
+              }
             </Button>
           </div>
         </form>

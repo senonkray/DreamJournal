@@ -5,6 +5,10 @@ import { RecipeDetailModal } from "@/components/modals/RecipeDetailModal";
 import { RecipeModal } from "@/components/modals/RecipeModal";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ArrowLeft, Plus, Edit3 } from "lucide-react";
 import type { RecipeCategory, Recipe } from "@shared/schema";
 
 export function RecipesPage() {
@@ -12,9 +16,24 @@ export function RecipesPage() {
   const queryClient = useQueryClient();
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
   const [showAddRecipeModal, setShowAddRecipeModal] = useState(false);
+  const [showEditRecipeModal, setShowEditRecipeModal] = useState(false);
+  const [showCategoryModal, setShowCategoryModal] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [editingRecipe, setEditingRecipe] = useState<Recipe | null>(null);
 
   const { data: categories, isLoading: categoriesLoading } = useQuery<RecipeCategory[]>({
     queryKey: ["/api/recipe-categories"],
+  });
+
+  const { data: recipes, isLoading: recipesLoading } = useQuery<Recipe[]>({
+    queryKey: ["/api/recipes/category", selectedCategory],
+    queryFn: async () => {
+      if (!selectedCategory) return [];
+      const response = await fetch(`/api/recipes/category/${selectedCategory}`);
+      if (!response.ok) throw new Error('Failed to fetch recipes');
+      return response.json();
+    },
+    enabled: !!selectedCategory,
   });
 
   if (categoriesLoading) {
@@ -38,30 +57,30 @@ export function RecipesPage() {
 
   const defaultCategories = [
     {
-      id: "1",
+      id: "classic",
       name: "Классические",
       imageUrl: "https://images.unsplash.com/photo-1551538827-9c037cb4f32a?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&h=200",
       sortOrder: 1,
       isActive: true,
     },
     {
-      id: "2", 
-      name: "Фруктовые",
-      imageUrl: "https://images.unsplash.com/photo-1587223962930-cb7f31384c19?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&h=200",
+      id: "nonalcoholic", 
+      name: "Безалкогольные",
+      imageUrl: "https://images.unsplash.com/photo-1551024506-0bccd828d307?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&h=200",
       sortOrder: 2,
       isActive: true,
     },
     {
-      id: "3",
-      name: "Крепкие", 
-      imageUrl: "https://images.unsplash.com/photo-1470337458703-46ad1756a187?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&h=200",
+      id: "author",
+      name: "Авторские", 
+      imageUrl: "https://images.unsplash.com/photo-1587223962930-cb7f31384c19?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&h=200",
       sortOrder: 3,
       isActive: true,
     },
     {
-      id: "4",
-      name: "Безалкогольные",
-      imageUrl: "https://images.unsplash.com/photo-1551024506-0bccd828d307?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&h=200",
+      id: "shots",
+      name: "Шоты",
+      imageUrl: "https://images.unsplash.com/photo-1470337458703-46ad1756a187?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&h=200",
       sortOrder: 4,
       isActive: true,
     },
@@ -69,89 +88,268 @@ export function RecipesPage() {
 
   const displayCategories = categories?.length ? categories : defaultCategories;
 
+  const handleCategoryClick = (categoryId: string) => {
+    setSelectedCategory(categoryId);
+  };
+
+  const handleBackToCategories = () => {
+    setSelectedCategory(null);
+  };
+
+  const handleEditRecipe = (recipe: Recipe) => {
+    setEditingRecipe(recipe);
+    setShowEditRecipeModal(true);
+  };
+
+  // Если выбрана категория, показываем рецепты этой категории
+  if (selectedCategory) {
+    const currentCategory = displayCategories.find(c => c.id === selectedCategory);
+    
+    return (
+      <div className="p-4">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleBackToCategories}
+              className="p-2"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </Button>
+            <h2 className="text-xl font-bold text-gray-900 dark:text-white">
+              {currentCategory?.name || 'Рецепты'}
+            </h2>
+          </div>
+          {user?.role === "manager" && (
+            <Button
+              onClick={() => setShowAddRecipeModal(true)}
+              className="bg-primary-500 hover:bg-primary-600"
+            >
+              <Plus className="w-4 h-4 mr-1" />
+              Добавить рецепт
+            </Button>
+          )}
+        </div>
+
+        {recipesLoading ? (
+          <div className="grid grid-cols-1 gap-4">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="bg-white dark:bg-gray-700 rounded-xl material-shadow p-4">
+                <Skeleton className="h-4 w-3/4 mb-2" />
+                <Skeleton className="h-3 w-1/2" />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4">
+            {recipes && recipes.length > 0 ? (
+              recipes.map((recipe) => (
+                <div
+                  key={recipe.id}
+                  className="bg-white dark:bg-gray-700 rounded-xl material-shadow p-4 hover:shadow-lg transition-shadow"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex-1">
+                      <h3
+                        className="font-medium text-gray-900 dark:text-white cursor-pointer hover:text-primary-600"
+                        onClick={() => setSelectedRecipe(recipe)}
+                      >
+                        {recipe.name}
+                      </h3>
+                      {recipe.description && (
+                        <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                          {recipe.description}
+                        </p>
+                      )}
+                    </div>
+                    {user?.role === "manager" && (
+                      <div className="flex gap-2 ml-4">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleEditRecipe(recipe)}
+                          className="p-2"
+                        >
+                          <Edit3 className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="text-center py-8">
+                <p className="text-gray-500 dark:text-gray-400">
+                  В этой категории пока нет рецептов
+                </p>
+                {user?.role === "manager" && (
+                  <Button
+                    onClick={() => setShowAddRecipeModal(true)}
+                    className="mt-4 bg-primary-500 hover:bg-primary-600"
+                  >
+                    Добавить первый рецепт
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Модалы */}
+        {selectedRecipe && (
+          <RecipeDetailModal
+            recipe={selectedRecipe}
+            isOpen={!!selectedRecipe}
+            onClose={() => setSelectedRecipe(null)}
+          />
+        )}
+
+        {showAddRecipeModal && (
+          <RecipeModal
+            isOpen={showAddRecipeModal}
+            onClose={() => setShowAddRecipeModal(false)}
+          />
+        )}
+
+        {showEditRecipeModal && editingRecipe && (
+          <RecipeModal
+            isOpen={showEditRecipeModal}
+            recipe={editingRecipe}
+            onClose={() => {
+              setShowEditRecipeModal(false);
+              setEditingRecipe(null);
+            }}
+          />
+        )}
+      </div>
+    );
+  }
+
+  // Показываем категории
   return (
     <div className="p-4">
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-xl font-bold text-gray-900 dark:text-white">Техкарты</h2>
-        <div className="flex items-center space-x-2">
-          {user?.role === "manager" && (
-            <Button
-              onClick={() => setShowAddRecipeModal(true)}
-              className="bg-primary-500 hover:bg-primary-600 text-white"
-              size="sm"
-            >
-              <span className="material-icons text-sm mr-1">add</span>
-              Добавить
-            </Button>
-          )}
-          <div className="bg-primary-500 rounded-lg p-2">
-            <span className="material-icons text-white">restaurant_menu</span>
-          </div>
-        </div>
-      </div>
-      
-      {/* Categories Grid */}
-      <div className="grid grid-cols-2 gap-4 mb-6">
-        {displayCategories.map((category) => (
-          <button
-            key={category.id}
-            onClick={() => {
-              // For demo, set a mock recipe
-              setSelectedRecipe({
-                id: "1",
-                name: "Мохито классический",
-                categoryId: category.id,
-                imageUrl: "https://images.unsplash.com/photo-1551024506-0bccd828d307?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&h=300",
-                description: "Освежающий кубинский коктейль с мятой и лаймом",
-                instructions: [
-                  "В бокал положить мяту и раздавить мадлером",
-                  "Добавить лайм и сахар, снова размять",
-                  "Наполнить бокал льдом, добавить ром",
-                  "Долить содовой водой и аккуратно перемешать",
-                  "Украсить веточкой мяты"
-                ],
-                ingredients: [
-                  { name: "Белый ром", amount: "50 мл" },
-                  { name: "Содовая вода", amount: "100 мл" },
-                  { name: "Мята свежая", amount: "8-10 листьев" },
-                  { name: "Лайм", amount: "1/2 шт" },
-                  { name: "Сахар тростниковый", amount: "2 ч.л." }
-                ],
-                venueType: "all",
-                venueIds: null,
-                isActive: true,
-                createdAt: new Date(),
-              });
-            }}
-            className="bg-white dark:bg-gray-700 rounded-xl material-shadow overflow-hidden ripple-effect hover:scale-[1.02] transition-transform"
+        {user?.role === "manager" && (
+          <Button
+            onClick={() => setShowCategoryModal(true)}
+            className="bg-primary-500 hover:bg-primary-600"
           >
-            <div className="h-24 bg-cover bg-center" style={{ backgroundImage: `url(${category.imageUrl})` }}>
-              <div className="h-full bg-black/30 flex items-center justify-center">
-                <h3 className="text-white font-bold text-lg">{category.name}</h3>
-              </div>
+            <Plus className="w-4 h-4 mr-1" />
+            Добавить категорию
+          </Button>
+        )}
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 mb-4">
+        {displayCategories.map((category) => (
+          <div
+            key={category.id}
+            onClick={() => handleCategoryClick(category.id)}
+            className="bg-white dark:bg-gray-700 rounded-xl material-shadow overflow-hidden hover:shadow-lg transition-shadow cursor-pointer"
+          >
+            <img
+              src={category.imageUrl}
+              alt={category.name}
+              className="w-full h-32 object-cover"
+            />
+            <div className="p-3">
+              <h3 className="font-medium text-gray-900 dark:text-white">{category.name}</h3>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                Нажмите для просмотра рецептов
+              </p>
             </div>
-          </button>
+          </div>
         ))}
       </div>
 
-      {/* Recipe Detail Modal */}
-      {selectedRecipe && (
-        <RecipeDetailModal
-          recipe={selectedRecipe}
-          isOpen={!!selectedRecipe}
-          onClose={() => setSelectedRecipe(null)}
+      {/* Модал создания категории */}
+      {showCategoryModal && (
+        <CategoryModal
+          onClose={() => setShowCategoryModal(false)}
         />
       )}
-
-      {/* Add Recipe Modal */}
-      <RecipeModal
-        isOpen={showAddRecipeModal}
-        onClose={() => setShowAddRecipeModal(false)}
-        onSuccess={() => {
-          // Refresh categories to show new recipes
-          queryClient.invalidateQueries({ queryKey: ["/api/recipe-categories"] });
-        }}
-      />
     </div>
+  );
+}
+
+// Компонент модального окна для создания категории
+function CategoryModal({ onClose }: { onClose: () => void }) {
+  const [categoryName, setCategoryName] = useState("");
+  const [categoryImage, setCategoryImage] = useState("");
+  const queryClient = useQueryClient();
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!categoryName.trim()) return;
+
+    try {
+      const response = await fetch('/api/recipe-categories', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: categoryName,
+          imageUrl: categoryImage || "https://images.unsplash.com/photo-1551538827-9c037cb4f32a?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&h=200",
+          sortOrder: 1,
+          isActive: true,
+        }),
+      });
+
+      if (response.ok) {
+        queryClient.invalidateQueries({ queryKey: ["/api/recipe-categories"] });
+        onClose();
+      }
+    } catch (error) {
+      console.error('Error creating category:', error);
+    }
+  };
+
+  return (
+    <Dialog open={true} onOpenChange={onClose}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Добавить категорию</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <Label htmlFor="categoryName">Название категории</Label>
+            <Input
+              id="categoryName"
+              value={categoryName}
+              onChange={(e) => setCategoryName(e.target.value)}
+              placeholder="Например: Классические"
+              required
+            />
+          </div>
+          <div>
+            <Label htmlFor="categoryImage">URL изображения (опционально)</Label>
+            <Input
+              id="categoryImage"
+              value={categoryImage}
+              onChange={(e) => setCategoryImage(e.target.value)}
+              placeholder="https://example.com/image.jpg"
+              type="url"
+            />
+          </div>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              className="flex-1"
+            >
+              Отмена
+            </Button>
+            <Button
+              type="submit"
+              className="flex-1 bg-primary-500 hover:bg-primary-600"
+            >
+              Добавить
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
