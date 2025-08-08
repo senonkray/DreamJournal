@@ -270,6 +270,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get users by venue (for bartender selection)
+  app.get("/api/users/venue/:venueId", async (req, res) => {
+    try {
+      const { venueId } = req.params;
+      const users = await storage.getUsersByVenue(venueId);
+      res.json(users);
+    } catch (error) {
+      console.error("Error fetching users by venue:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   // Get schedules for user
   app.get("/api/schedules/user/:userId", async (req, res) => {
     try {

@@ -92,6 +92,15 @@ export class DatabaseStorage implements IStorage {
     return user || undefined;
   }
 
+  async getUsersByVenue(venueId: string): Promise<User[]> {
+    return await db.select().from(users)
+      .where(and(
+        eq(users.venueId, venueId),
+        eq(users.isActive, true)
+      ))
+      .orderBy(asc(users.nickname));
+  }
+
   async getVenues(): Promise<Venue[]> {
     return await db.select().from(venues).where(eq(venues.isActive, true)).orderBy(asc(venues.name));
   }
@@ -136,7 +145,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createRecipe(recipe: InsertRecipe): Promise<Recipe> {
-    const [newRecipe] = await db.insert(recipes).values([recipe]).returning();
+    const [newRecipe] = await db.insert(recipes).values(recipe).returning();
     return newRecipe;
   }
 
@@ -267,7 +276,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createSchedule(schedule: InsertSchedule): Promise<Schedule> {
-    const [newSchedule] = await db.insert(schedules).values([schedule]).returning();
+    const [newSchedule] = await db.insert(schedules).values(schedule).returning();
     return newSchedule;
   }
 

@@ -3,19 +3,43 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import type { Schedule } from "@shared/schema";
+import type { Schedule, User, Venue } from "@shared/schema";
 
 export function SchedulePage() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const queryClient = useQueryClient();
   const [currentDate, setCurrentDate] = useState(new Date());
+  const [selectedVenue, setSelectedVenue] = useState<string>(user?.venueId || "");
+  const [selectedBartender, setSelectedBartender] = useState<string>(user?.role === "bartender" ? user.id : "");
+  const [showDayModal, setShowDayModal] = useState(false);
+  const [modalDate, setModalDate] = useState<string>("");
+  const [shiftType, setShiftType] = useState<string>("");
+  const [startTime, setStartTime] = useState<string>("");
+  const [endTime, setEndTime] = useState<string>("");
   
   const currentMonth = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}`;
   
+  // Загрузка данных
+  const { data: venues } = useQuery<Venue[]>({
+    queryKey: ["/api/venues"],
+    enabled: user?.role === "manager",
+  });
+
+  const { data: bartenders } = useQuery<User[]>({
+    queryKey: ["/api/users/venue", selectedVenue],
+    enabled: !!selectedVenue && user?.role === "manager",
+  });
+
   const { data: schedules, isLoading } = useQuery<Schedule[]>({
-    queryKey: ["/api/schedules/user", user?.id, currentMonth],
-    enabled: !!user,
+    queryKey: ["/api/schedules/user", selectedBartender, currentMonth],
+    enabled: !!selectedBartender,
   });
 
   const createScheduleMutation = useMutation({
@@ -30,8 +54,59 @@ export function SchedulePage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/schedules"] });
+      toast({
+        title: "График обновлен",
+        description: "Изменения успешно сохранены",
+      });
+      setShowDayModal(false);
+      resetModalState();
     },
   });
+
+  const resetModalState = () => {
+    setModalDate("");
+    setShiftType("");
+    setStartTime("");
+    setEndTime("");
+  };
+
+  const handleDayClick = (date: string) => {
+    if (!selectedBartender || user?.role !== "manager") return;
+    setModalDate(date);
+    setShowDayModal(true);
+  };
+
+  const handleScheduleSubmit = () => {
+    if (!selectedBartender || !modalDate || !shiftType) {
+      toast({
+        title: "Ошибка",
+        description: "Заполните все обязательные поля",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (shiftType === "custom" && (!startTime || !endTime)) {
+      toast({
+        title: "Ошибка", 
+        description: "Укажите время начала и окончания смены",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const scheduleData = {
+      userId: selectedBartender,
+      venueId: selectedVenue,
+      date: modalDate,
+      shiftType,
+      startTime: shiftType === "custom" ? startTime : null,
+      endTime: shiftType === "custom" ? endTime : null,
+      isApproved: user?.role === "manager",
+    };
+
+    createScheduleMutation.mutate(scheduleData);
+  };
 
   const generateCalendarDays = () => {
     const year = currentDate.getFullYear();
@@ -53,56 +128,6 @@ export function SchedulePage() {
     });
   };
 
-  const requestDayOff = async (date: string) => {
-    if (!user) return;
-    
-    try {
-      await createScheduleMutation.mutateAsync({
-        userId: user.id,
-        venueId: user.venueId,
-        date,
-        shiftType: "requested_off",
-        isApproved: false,
-      });
-    } catch (error) {
-      console.error("Error requesting day off:", error);
-    }
-  };
-
-  const scheduleWorkDay = async (date: string, userId: string) => {
-    if (!user || user.role !== "manager") return;
-    
-    try {
-      await createScheduleMutation.mutateAsync({
-        userId,
-        venueId: user.venueId,
-        date,
-        shiftType: "work",
-        startTime: "18:00",
-        endTime: "02:00",
-        isApproved: true,
-      });
-    } catch (error) {
-      console.error("Error scheduling work day:", error);
-    }
-  };
-
-  const giveDayOff = async (date: string, userId: string) => {
-    if (!user || user.role !== "manager") return;
-    
-    try {
-      await createScheduleMutation.mutateAsync({
-        userId,
-        venueId: user.venueId,
-        date,
-        shiftType: "off",
-        isApproved: true,
-      });
-    } catch (error) {
-      console.error("Error giving day off:", error);
-    }
-  };
-
   const navigateMonth = (direction: "prev" | "next") => {
     const newDate = new Date(currentDate);
     if (direction === "prev") {
@@ -121,8 +146,29 @@ export function SchedulePage() {
         return "bg-green-500 text-white";
       case "requested_off":
         return "bg-orange-500 text-white";
+      case "half_shift":
+        return "bg-blue-500 text-white";
+      case "custom":
+        return "bg-purple-500 text-white";
       default:
         return "bg-gray-100 dark:bg-gray-600 text-gray-900 dark:text-white hover:bg-gray-200 dark:hover:bg-gray-500";
+    }
+  };
+
+  const getShiftTypeName = (shiftType: string) => {
+    switch (shiftType) {
+      case "work":
+        return "Работа";
+      case "off":
+        return "Выходной";
+      case "requested_off":
+        return "Заявка";
+      case "half_shift":
+        return "Пол смены";
+      case "custom":
+        return "Свое время";
+      default:
+        return "";
     }
   };
 
@@ -130,14 +176,20 @@ export function SchedulePage() {
     return (
       <div className="p-4">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-bold text-gray-900 dark:text-white">График</h2>
+          <h2 className="text-xl font-bold text-gray-900 dark:text-white">График работы</h2>
           <div className="flex items-center space-x-2">
             <Skeleton className="w-8 h-8" />
             <Skeleton className="w-24 h-6" />
             <Skeleton className="w-8 h-8" />
           </div>
         </div>
-        <Skeleton className="w-full h-64 rounded-xl" />
+        <div className="space-y-4">
+          <div className="flex gap-4">
+            <Skeleton className="flex-1 h-10 rounded-lg" />
+            <Skeleton className="flex-1 h-10 rounded-lg" />
+          </div>
+          <Skeleton className="w-full h-64 rounded-xl" />
+        </div>
       </div>
     );
   }
@@ -151,7 +203,7 @@ export function SchedulePage() {
   return (
     <div className="p-4">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-xl font-bold text-gray-900 dark:text-white">График</h2>
+        <h2 className="text-xl font-bold text-gray-900 dark:text-white">График работы</h2>
         <div className="flex items-center space-x-2">
           <Button
             variant="ghost"
@@ -175,6 +227,48 @@ export function SchedulePage() {
         </div>
       </div>
 
+      {/* Filters for managers */}
+      {user?.role === "manager" && (
+        <div className="grid grid-cols-2 gap-4 mb-4">
+          <div>
+            <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
+              Заведение
+            </Label>
+            <Select value={selectedVenue} onValueChange={setSelectedVenue}>
+              <SelectTrigger>
+                <SelectValue placeholder="Выберите заведение" />
+              </SelectTrigger>
+              <SelectContent>
+                {venues?.map((venue) => (
+                  <SelectItem key={venue.id} value={venue.id}>
+                    {venue.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div>
+            <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
+              Бармен
+            </Label>
+            <Select value={selectedBartender} onValueChange={setSelectedBartender}>
+              <SelectTrigger>
+                <SelectValue placeholder="Выберите бармена" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="">Общий график</SelectItem>
+                {bartenders?.map((bartender) => (
+                  <SelectItem key={bartender.id} value={bartender.id}>
+                    {bartender.nickname} ({bartender.role})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+      )}
+
       {/* Calendar */}
       <div className="bg-white dark:bg-gray-700 rounded-xl material-shadow p-4 mb-4">
         {/* Days of Week */}
@@ -189,91 +283,110 @@ export function SchedulePage() {
         {/* Calendar Days */}
         <div className="grid grid-cols-7 gap-1">
           {calendarDays.map((day) => (
-            <div
+            <button
               key={day.day}
+              onClick={() => handleDayClick(day.date)}
+              disabled={user?.role !== "manager" || !selectedBartender}
               className={cn(
-                "min-h-[60px] p-2 rounded-lg transition-all border",
+                "min-h-[60px] p-2 rounded-lg transition-all border cursor-pointer",
                 day.schedule 
                   ? getShiftTypeClass(day.schedule.shiftType)
-                  : "bg-gray-50 dark:bg-gray-600 border-gray-200 dark:border-gray-500 hover:bg-gray-100 dark:hover:bg-gray-500"
+                  : "bg-gray-50 dark:bg-gray-600 border-gray-200 dark:border-gray-500 hover:bg-gray-100 dark:hover:bg-gray-500",
+                (user?.role !== "manager" || !selectedBartender) && "cursor-not-allowed opacity-50"
               )}
             >
               <div className="text-sm font-medium mb-1">{day.day}</div>
               
               {day.schedule ? (
                 <div className="text-xs">
-                  {day.schedule.shiftType === "work" ? "Работа" : 
-                   day.schedule.shiftType === "off" ? "Выходной" : 
-                   day.schedule.shiftType === "requested_off" ? "Заявка" : ""}
+                  {getShiftTypeName(day.schedule.shiftType)}
                   {day.schedule.startTime && day.schedule.endTime && (
                     <div className="mt-1">{day.schedule.startTime}-{day.schedule.endTime}</div>
                   )}
                 </div>
               ) : (
-                <div className="space-y-1">
-                  {user?.role === "manager" ? (
-                    <div className="flex flex-col gap-1">
-                      <button
-                        onClick={() => scheduleWorkDay(day.date, user.id)}
-                        disabled={createScheduleMutation.isPending}
-                        className="text-xs bg-primary-500 text-white px-1 py-1 rounded hover:bg-primary-600 transition-colors"
-                      >
-                        Работа
-                      </button>
-                      <button
-                        onClick={() => giveDayOff(day.date, user.id)}
-                        disabled={createScheduleMutation.isPending}
-                        className="text-xs bg-green-500 text-white px-1 py-1 rounded hover:bg-green-600 transition-colors"
-                      >
-                        Выходной
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={() => requestDayOff(day.date)}
-                      disabled={createScheduleMutation.isPending}
-                      className="text-xs bg-orange-500 text-white px-1 py-1 rounded hover:bg-orange-600 transition-colors w-full"
-                    >
-                      Запросить выходной
-                    </button>
-                  )}
+                <div className="text-xs text-gray-400">
+                  {user?.role === "manager" && selectedBartender ? "Нажмите для настройки" : ""}
                 </div>
               )}
-            </div>
+            </button>
           ))}
         </div>
       </div>
 
-      {/* Legend */}
-      <div className="space-y-2 mb-6">
-        <div className="flex items-center space-x-3">
-          <div className="w-4 h-4 bg-primary-500 rounded"></div>
-          <span className="text-sm text-gray-600 dark:text-gray-400">Рабочая смена</span>
-        </div>
-        <div className="flex items-center space-x-3">
-          <div className="w-4 h-4 bg-green-500 rounded"></div>
-          <span className="text-sm text-gray-600 dark:text-gray-400">Выходной день</span>
-        </div>
-        <div className="flex items-center space-x-3">
-          <div className="w-4 h-4 bg-orange-500 rounded"></div>
-          <span className="text-sm text-gray-600 dark:text-gray-400">Запрос на выходной</span>
-        </div>
-      </div>
-
-      {/* Notifications */}
-      <div className="space-y-2">
-        <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-3">
-          <div className="flex items-start space-x-3">
-            <span className="material-icons text-blue-500 text-sm mt-0.5">info</span>
+      {/* Day Schedule Modal */}
+      <Popover open={showDayModal} onOpenChange={setShowDayModal}>
+        <PopoverTrigger asChild>
+          <div className="hidden" />
+        </PopoverTrigger>
+        <PopoverContent className="w-80">
+          <div className="space-y-4">
+            <div className="text-lg font-semibold text-gray-900 dark:text-white">
+              График на {modalDate}
+            </div>
+            
             <div>
-              <p className="text-sm font-medium text-blue-800 dark:text-blue-300">Изменение графика</p>
-              <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">
-                Ваш запрос на выходной одобрен барменеджером
-              </p>
+              <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
+                Статус дня
+              </Label>
+              <Select value={shiftType} onValueChange={setShiftType}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Выберите статус" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="work">Рабочий день</SelectItem>
+                  <SelectItem value="off">Выходной</SelectItem>
+                  <SelectItem value="half_shift">Пол смены</SelectItem>
+                  <SelectItem value="custom">Указать время</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {shiftType === "custom" && (
+              <>
+                <div>
+                  <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
+                    Время начала
+                  </Label>
+                  <Input
+                    type="time"
+                    value={startTime}
+                    onChange={(e) => setStartTime(e.target.value)}
+                  />
+                </div>
+
+                <div>
+                  <Label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
+                    Время окончания
+                  </Label>
+                  <Input
+                    type="time"
+                    value={endTime}
+                    onChange={(e) => setEndTime(e.target.value)}
+                  />
+                </div>
+              </>
+            )}
+
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setShowDayModal(false)}
+                className="flex-1"
+              >
+                Отмена
+              </Button>
+              <Button
+                onClick={handleScheduleSubmit}
+                disabled={createScheduleMutation.isPending}
+                className="flex-1 bg-primary-500 hover:bg-primary-600"
+              >
+                {createScheduleMutation.isPending ? "Сохранение..." : "Сохранить"}
+              </Button>
             </div>
           </div>
-        </div>
-      </div>
+        </PopoverContent>
+      </Popover>
     </div>
   );
 }
