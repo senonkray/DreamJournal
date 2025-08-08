@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
@@ -19,7 +20,9 @@ export function SchedulePage() {
   const [selectedVenue, setSelectedVenue] = useState<string>(user?.venueId || "");
   const [selectedBartender, setSelectedBartender] = useState<string>(user?.role === "bartender" ? user.id : "all");
   const [showDayModal, setShowDayModal] = useState(false);
+  const [showDayInfoModal, setShowDayInfoModal] = useState(false);
   const [modalDate, setModalDate] = useState<string>("");
+  const [dayInfoDate, setDayInfoDate] = useState<string>("");
   const [shiftType, setShiftType] = useState<string>("");
   const [startTime, setStartTime] = useState<string>("");
   const [endTime, setEndTime] = useState<string>("");
@@ -111,8 +114,25 @@ export function SchedulePage() {
   };
 
   const handleDayClick = (date: string) => {
-    if (!selectedBartender || selectedBartender === "all" || user?.role !== "manager") return;
+    if (selectedBartender === "all") {
+      // Для общего графика показываем информационное модальное окно
+      setDayInfoDate(date);
+      setShowDayInfoModal(true);
+      return;
+    }
+    
+    if (!selectedBartender || user?.role !== "manager") return;
+    
+    // Для индивидуального графика открываем редактирование
     setModalDate(date);
+    const existingSchedule = schedules?.find(s => s.date === date);
+    if (existingSchedule) {
+      setShiftType(existingSchedule.shiftType);
+      setStartTime(existingSchedule.startTime || "");
+      setEndTime(existingSchedule.endTime || "");
+    } else {
+      resetModalState();
+    }
     setShowDayModal(true);
   };
 
@@ -362,15 +382,17 @@ export function SchedulePage() {
               <button
                 key={`day-${day.date}`}
                 onClick={() => handleDayClick(day.date)}
-                disabled={user?.role !== "manager" || !selectedBartender || selectedBartender === "all"}
+                disabled={!selectedBartender || (selectedBartender !== "all" && user?.role !== "manager")}
                 className={cn(
-                  "min-h-[60px] p-2 rounded-lg transition-all border cursor-pointer",
+                  "min-h-[60px] p-2 rounded-lg transition-all border",
                   day.schedule 
                     ? getShiftTypeClass(day.schedule.shiftType)
                     : day.allSchedules && day.allSchedules.length > 0
                     ? "bg-blue-100 dark:bg-blue-800 border-blue-200 dark:border-blue-600 text-blue-900 dark:text-blue-100"
                     : "bg-gray-50 dark:bg-gray-600 border-gray-200 dark:border-gray-500 hover:bg-gray-100 dark:hover:bg-gray-500",
-                  (user?.role !== "manager" || !selectedBartender || selectedBartender === "all") && "cursor-not-allowed opacity-50"
+                  selectedBartender && (selectedBartender === "all" || user?.role === "manager") 
+                    ? "cursor-pointer" 
+                    : "cursor-not-allowed opacity-50"
                 )}
               >
                 <div className="text-sm font-medium mb-1">{day.day}</div>
@@ -479,6 +501,50 @@ export function SchedulePage() {
           </div>
         </PopoverContent>
       </Popover>
+
+      {/* Модальное окно с информацией о дне (для общего графика) */}
+      <Dialog open={showDayInfoModal} onOpenChange={setShowDayInfoModal}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>График на {dayInfoDate ? new Date(dayInfoDate + 'T00:00:00').toLocaleDateString('ru-RU', { 
+              day: 'numeric', 
+              month: 'long',
+              weekday: 'long'
+            }) : ''}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            {dayInfoDate && allSchedules && allSchedules.filter(s => s.date === dayInfoDate).length > 0 ? (
+              allSchedules
+                .filter(s => s.date === dayInfoDate)
+                .map((schedule: Schedule, index: number) => {
+                  const bartender = bartenders?.find(b => b.id === schedule.userId);
+                  return (
+                    <div key={`${schedule.id}-${index}`} className="border rounded-lg p-3 bg-gray-50 dark:bg-gray-800">
+                      <div className="font-medium text-lg">{bartender?.nickname || 'Неизвестный бармен'}</div>
+                      <div className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                        Статус: <span className="font-medium">{getShiftTypeName(schedule.shiftType)}</span>
+                      </div>
+                      {schedule.startTime && schedule.endTime && (
+                        <div className="text-sm text-gray-600 dark:text-gray-400">
+                          Время: {schedule.startTime} - {schedule.endTime}
+                        </div>
+                      )}
+                      {schedule.shiftType === "half_shift" && (
+                        <div className="text-sm text-orange-600 dark:text-orange-400">
+                          Сокращенная смена
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+            ) : (
+              <div className="text-center text-gray-500 dark:text-gray-400 py-4">
+                На этот день никто не работает
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
