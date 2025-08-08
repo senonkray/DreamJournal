@@ -5,6 +5,7 @@ interface AuthContextType {
   user: User | null;
   login: (pin: string) => Promise<boolean>;
   logout: () => void;
+  refreshUser: () => void;
   isLoading: boolean;
 }
 
@@ -57,8 +58,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem("user");
   };
 
+  const refreshUser = async () => {
+    // Re-fetch user data from API to get latest profile updates
+    if (user?.id) {
+      try {
+        const response = await fetch(`/api/users/${user.id}`);
+        if (response.ok) {
+          const updatedUser = await response.json();
+          setUser(updatedUser);
+          localStorage.setItem("user", JSON.stringify(updatedUser));
+        }
+      } catch (error) {
+        console.error("Error refreshing user:", error);
+      }
+    }
+  };
+
   return (
-    <AuthContext.Provider value={{ user, login, logout, isLoading }}>
+    <AuthContext.Provider value={{ user, login, logout, refreshUser, isLoading }}>
       {children}
     </AuthContext.Provider>
   );

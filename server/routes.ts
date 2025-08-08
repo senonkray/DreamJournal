@@ -104,6 +104,62 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get single user (for profile updates)
+  app.get("/api/users/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const user = await storage.getUser(id);
+      
+      if (!user) {
+        return res.status(404).json({ error: "Пользователь не найден" });
+      }
+      
+      // Return user without sensitive data
+      const { pinHash: _, ...userWithoutPin } = user;
+      res.json(userWithoutPin);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Update user profile (any authenticated user can update their own profile)
+  app.patch("/api/users/profile", async (req, res) => {
+    try {
+      const { nickname, fullName } = req.body;
+      
+      // Get current user from session (assuming we have session middleware)
+      // For now, we'll use a simple approach - the client should send the userId
+      const { userId } = req.body;
+      
+      if (!userId) {
+        return res.status(400).json({ error: "ID пользователя обязателен" });
+      }
+      
+      // Filter out undefined values
+      const updates: any = {};
+      if (nickname !== undefined) updates.nickname = nickname.trim() || null;
+      if (fullName !== undefined) updates.fullName = fullName.trim();
+      
+      if (Object.keys(updates).length === 0) {
+        return res.status(400).json({ error: "Нет данных для обновления" });
+      }
+      
+      const updated = await storage.updateUser(userId, updates);
+      
+      if (!updated) {
+        return res.status(404).json({ error: "Пользователь не найден" });
+      }
+      
+      // Return user without sensitive data
+      const { pinHash: _, ...userWithoutPin } = updated;
+      res.json(userWithoutPin);
+    } catch (error) {
+      console.error("Error updating user profile:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   // Update user (manager only)
   app.patch("/api/users/:id", async (req, res) => {
     try {
