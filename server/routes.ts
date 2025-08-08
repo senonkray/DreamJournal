@@ -110,12 +110,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { id } = req.params;
       const { fullName, role, venueId, isActive } = req.body;
       
-      const updated = await storage.updateUser(id, {
-        fullName,
-        role,
-        venueId,
-        isActive,
-      });
+      // Filter out undefined values
+      const updates: any = {};
+      if (fullName !== undefined) updates.fullName = fullName;
+      if (role !== undefined) updates.role = role;
+      if (venueId !== undefined) updates.venueId = venueId;
+      if (isActive !== undefined) updates.isActive = isActive;
+      
+      if (Object.keys(updates).length === 0) {
+        return res.status(400).json({ error: "Нет данных для обновления" });
+      }
+      
+      const updated = await storage.updateUser(id, updates);
       
       if (!updated) {
         return res.status(404).json({ error: "Пользователь не найден" });

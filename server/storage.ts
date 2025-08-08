@@ -92,6 +92,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateUser(id: string, updates: Partial<InsertUser>): Promise<User | undefined> {
+    // Ensure we have something to update
+    if (Object.keys(updates).length === 0) {
+      throw new Error("No values to set");
+    }
+    
     const [user] = await db.update(users).set(updates).where(eq(users.id, id)).returning();
     return user || undefined;
   }

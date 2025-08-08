@@ -96,10 +96,13 @@ export function StaffPage() {
                 Добавить бармена
               </Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent aria-describedby="add-user-description">
               <DialogHeader>
                 <DialogTitle>Добавить нового бармена</DialogTitle>
               </DialogHeader>
+              <div id="add-user-description" className="sr-only">
+                Форма для добавления нового сотрудника в систему
+              </div>
               <AddUserForm 
                 selectedVenue={selectedVenue}
                 onSuccess={() => {
