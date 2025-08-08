@@ -37,9 +37,17 @@ export function SchedulePage() {
     enabled: !!selectedVenue && user?.role === "manager",
   });
 
-  const { data: schedules, isLoading } = useQuery<Schedule[]>({
-    queryKey: ["/api/schedules/user", selectedBartender, currentMonth],
+  const { data: schedules, isLoading, refetch } = useQuery<Schedule[]>({
+    queryKey: ["/api/schedules/user", selectedBartender, "month", currentMonth],
+    queryFn: async () => {
+      if (!selectedBartender || selectedBartender === "all") return [];
+      const response = await fetch(`/api/schedules/user/${selectedBartender}?month=${currentMonth}`);
+      if (!response.ok) throw new Error('Failed to fetch schedules');
+      return response.json();
+    },
     enabled: !!selectedBartender && selectedBartender !== "all",
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 
   const createScheduleMutation = useMutation({
@@ -53,8 +61,10 @@ export function SchedulePage() {
       return response.json();
     },
     onSuccess: () => {
+      // Invalidate all schedule queries
       queryClient.invalidateQueries({ queryKey: ["/api/schedules"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/schedules/user", selectedBartender, currentMonth] });
+      // Force refetch of current data
+      refetch();
       toast({
         title: "График обновлен",
         description: "Изменения успешно сохранены",
@@ -119,7 +129,7 @@ export function SchedulePage() {
     return Array.from({ length: daysInMonth }, (_, i) => {
       const day = i + 1;
       const date = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-      const schedule = schedules?.find(s => s.date === date);
+      const schedule = schedules?.find((s: Schedule) => s.date === date);
       
       return {
         day,
