@@ -214,11 +214,11 @@ export function ProductsPage() {
       )}
 
       {/* Product Modal */}
-      {selectedProduct && modalType && (
+      {modalType && (
         <ProductModal
           product={selectedProduct}
           type={modalType}
-          isOpen={!!selectedProduct && !!modalType}
+          isOpen={!!modalType}
           onClose={() => {
             setSelectedProduct(null);
             setModalType(null);

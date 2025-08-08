@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -279,6 +279,11 @@ export function ProductModal({ product, type, isOpen, onClose, onSuccess }: Prod
               <span className="material-icons">close</span>
             </Button>
           </div>
+          <DialogDescription>
+            {isMovement && "Зафиксируйте движение товара"}
+            {isAdd && "Создайте новый продукт в системе"}
+            {isEdit && "Редактируйте информацию о продукте"}
+          </DialogDescription>
         </DialogHeader>
 
         {/* Product Info - only for movement operations */}
