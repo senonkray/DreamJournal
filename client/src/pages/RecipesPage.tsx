@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ImageUploader } from "@/components/ImageUploader";
 import { ArrowLeft, Plus, Edit3, Trash2, Settings } from "lucide-react";
 import type { RecipeCategory, Recipe } from "@shared/schema";
 
@@ -299,7 +300,7 @@ export function RecipesPage() {
               className="cursor-pointer"
             >
               <img
-                src={category.imageUrl}
+                src={category.imageUrl || "https://images.unsplash.com/photo-1551538827-9c037cb4f32a?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&h=200"}
                 alt={category.name}
                 className="w-full h-32 object-cover"
               />
@@ -381,13 +382,10 @@ function CategoryModal({ category, onClose }: { category?: RecipeCategory | null
             />
           </div>
           <div>
-            <Label htmlFor="categoryImage">URL изображения (опционально)</Label>
-            <Input
-              id="categoryImage"
-              value={categoryImage}
-              onChange={(e) => setCategoryImage(e.target.value)}
-              placeholder="https://example.com/image.jpg"
-              type="url"
+            <Label htmlFor="categoryImage">Изображение категории</Label>
+            <ImageUploader
+              currentImage={categoryImage || undefined}
+              onImageChange={setCategoryImage}
             />
           </div>
           <div>

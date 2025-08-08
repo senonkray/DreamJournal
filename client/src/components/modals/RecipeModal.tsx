@@ -10,6 +10,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { Plus, Trash2 } from "lucide-react";
 import type { RecipeCategory, Recipe } from "@shared/schema";
+import { ImageUploader } from "@/components/ImageUploader";
 
 interface RecipeModalProps {
   isOpen: boolean;
@@ -28,6 +29,7 @@ export function RecipeModal({ isOpen, onClose, recipe, defaultCategoryId, onSucc
   const [categoryId, setCategoryId] = useState("");
   const [description, setDescription] = useState("");
   const [instructions, setInstructions] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
   const [ingredients, setIngredients] = useState<Array<{ name: string; amount: string }>>([
     { name: "", amount: "" }
   ]);
@@ -40,6 +42,7 @@ export function RecipeModal({ isOpen, onClose, recipe, defaultCategoryId, onSucc
         setCategoryId(recipe.categoryId || "");
         setDescription(recipe.description || "");
         setInstructions(recipe.instructions?.join('\n') || "");
+        setImageUrl(recipe.imageUrl || "");
         setIngredients(
           recipe.ingredients && recipe.ingredients.length > 0 
             ? recipe.ingredients 
@@ -50,6 +53,7 @@ export function RecipeModal({ isOpen, onClose, recipe, defaultCategoryId, onSucc
         setCategoryId(defaultCategoryId || "");
         setDescription("");
         setInstructions("");
+        setImageUrl("");
         setIngredients([{ name: "", amount: "" }]);
       }
     }
@@ -143,6 +147,7 @@ export function RecipeModal({ isOpen, onClose, recipe, defaultCategoryId, onSucc
       description: description.trim() || null,
       instructions: instructionsArray,
       ingredients: validIngredients,
+      imageUrl: imageUrl || null,
       venueType: "all",
       venueIds: [],
       isActive: true,
@@ -202,6 +207,15 @@ export function RecipeModal({ isOpen, onClose, recipe, defaultCategoryId, onSucc
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Краткое описание коктейля"
               rows={2}
+            />
+          </div>
+
+          {/* Изображение рецепта */}
+          <div className="space-y-2">
+            <Label>Фото рецепта</Label>
+            <ImageUploader
+              currentImage={imageUrl}
+              onImageChange={setImageUrl}
             />
           </div>
 
