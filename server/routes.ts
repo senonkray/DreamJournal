@@ -554,6 +554,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Delete schedule (clear day)
+  app.delete("/api/schedules/:userId/:date", async (req, res) => {
+    try {
+      const { userId, date } = req.params;
+      
+      if (!userId || !date) {
+        return res.status(400).json({ error: "Missing userId or date" });
+      }
+
+      await storage.deleteSchedule(userId, date);
+      res.json({ message: "Schedule deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting schedule:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   // Update schedule (approve/reject day off request)
   app.patch("/api/schedules/:id", async (req, res) => {
     try {

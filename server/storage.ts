@@ -323,6 +323,14 @@ export class DatabaseStorage implements IStorage {
     return newSchedule;
   }
 
+  async deleteSchedule(userId: string, date: string): Promise<void> {
+    await db.delete(schedules)
+      .where(and(
+        eq(schedules.userId, userId),
+        eq(schedules.date, date)
+      ));
+  }
+
   async updateSchedule(id: string, updates: Partial<InsertSchedule>): Promise<Schedule | undefined> {
     const [schedule] = await db.update(schedules).set(updates).where(eq(schedules.id, id)).returning();
     return schedule || undefined;

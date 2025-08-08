@@ -103,7 +103,9 @@ export const schedules = pgTable("schedules", {
   endTime: text("end_time"),
   isApproved: boolean("is_approved").notNull().default(true),
   createdAt: timestamp("created_at").notNull().default(sql`now()`),
-});
+}, (table) => ({
+  userDateUnique: sql`UNIQUE (${table.userId}, ${table.date})`
+}));
 
 // Notifications
 export const notifications = pgTable("notifications", {

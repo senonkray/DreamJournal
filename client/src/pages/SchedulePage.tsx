@@ -26,6 +26,38 @@ export function SchedulePage() {
   const [shiftType, setShiftType] = useState<string>("");
   const [startTime, setStartTime] = useState<string>("");
   const [endTime, setEndTime] = useState<string>("");
+
+  const deleteScheduleMutation = useMutation({
+    mutationFn: async ({ userId, date }: { userId: string; date: string }) => {
+      const response = await fetch(`/api/schedules/${userId}/${date}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) throw new Error("Failed to delete schedule");
+      return response.json();
+    },
+    onSuccess: () => {
+      // Invalidate all schedule queries to force refresh
+      queryClient.invalidateQueries({ queryKey: ["/api/schedules"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/schedules/user"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/schedules/venue"] });
+      
+      // Clear specific cache entries
+      queryClient.removeQueries({ queryKey: ["/api/schedules/user", selectedBartender, "month", currentMonth] });
+      queryClient.removeQueries({ queryKey: ["/api/schedules/venue", selectedVenue, "month", currentMonth] });
+      
+      // Small delay to ensure data is refreshed
+      setTimeout(() => {
+        queryClient.refetchQueries({ queryKey: ["/api/schedules"] });
+      }, 100);
+      
+      toast({
+        title: "День очищен",
+        description: "Расписание на выбранный день удалено",
+      });
+      setShowDayModal(false);
+      resetModalState();
+    },
+  });
   
   const currentMonth = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}`;
   
@@ -166,6 +198,22 @@ export function SchedulePage() {
     };
 
     createScheduleMutation.mutate(scheduleData);
+  };
+
+  const handleClearDay = () => {
+    if (!selectedBartender || !modalDate || selectedBartender === "all") {
+      toast({
+        title: "Ошибка",
+        description: "Не выбран бармен или дата",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    deleteScheduleMutation.mutate({
+      userId: selectedBartender,
+      date: modalDate,
+    });
   };
 
   const generateCalendarDays = () => {
@@ -507,21 +555,35 @@ export function SchedulePage() {
               </>
             )}
 
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                onClick={() => setShowDayModal(false)}
-                className="flex-1"
-              >
-                Отмена
-              </Button>
-              <Button
-                onClick={handleScheduleSubmit}
-                disabled={createScheduleMutation.isPending}
-                className="flex-1 bg-primary-500 hover:bg-primary-600"
-              >
-                {createScheduleMutation.isPending ? "Сохранение..." : "Сохранить"}
-              </Button>
+            <div className="space-y-2">
+              {/* Показать кнопку очистки если есть существующее расписание */}
+              {schedules?.some(s => s.date === modalDate) && (
+                <Button
+                  variant="destructive"
+                  onClick={handleClearDay}
+                  disabled={deleteScheduleMutation.isPending}
+                  className="w-full"
+                >
+                  {deleteScheduleMutation.isPending ? "Очистка..." : "Очистить день"}
+                </Button>
+              )}
+              
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() => setShowDayModal(false)}
+                  className="flex-1"
+                >
+                  Отмена
+                </Button>
+                <Button
+                  onClick={handleScheduleSubmit}
+                  disabled={createScheduleMutation.isPending}
+                  className="flex-1 bg-primary-500 hover:bg-primary-600"
+                >
+                  {createScheduleMutation.isPending ? "Сохранение..." : "Сохранить"}
+                </Button>
+              </div>
             </div>
           </div>
         </PopoverContent>
