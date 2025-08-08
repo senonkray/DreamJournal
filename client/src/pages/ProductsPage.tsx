@@ -6,7 +6,7 @@ import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import type { ProductInventory, Product, ProductCategory } from "@shared/schema";
@@ -22,6 +22,8 @@ export function ProductsPage() {
   const [modalType, setModalType] = useState<"arrival" | "writeoff" | "add" | "edit" | null>(null);
   const [expandedProduct, setExpandedProduct] = useState<string | null>(null);
   const [showCategoryModal, setShowCategoryModal] = useState(false);
+  const [categoryModalType, setCategoryModalType] = useState<"create" | "edit">("create");
+  const [selectedCategoryToEdit, setSelectedCategoryToEdit] = useState<ProductCategory | null>(null);
   const [newCategoryName, setNewCategoryName] = useState("");
   const { toast } = useToast();
 
@@ -78,6 +80,59 @@ export function ProductsPage() {
     },
   });
 
+  const updateCategoryMutation = useMutation({
+    mutationFn: async ({ id, name }: { id: string; name: string }) => {
+      const response = await fetch(`/api/product-categories/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+      if (!response.ok) throw new Error("Failed to update category");
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/product-categories"] });
+      setShowCategoryModal(false);
+      setNewCategoryName("");
+      setSelectedCategoryToEdit(null);
+      toast({
+        title: "Категория обновлена",
+        description: "Категория продукции успешно изменена",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Ошибка",
+        description: "Не удалось обновить категорию",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteCategoryMutation = useMutation({
+    mutationFn: async (categoryId: string) => {
+      const response = await fetch(`/api/product-categories/${categoryId}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) throw new Error("Failed to delete category");
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/product-categories"] });
+      toast({
+        title: "Категория удалена",
+        description: "Категория продукции успешно удалена",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Ошибка",
+        description: "Не удалось удалить категорию",
+        variant: "destructive",
+      });
+    },
+  });
+
   const displayInventory = inventory || [];
   const displayCategories = categories || [];
 
@@ -106,10 +161,37 @@ export function ProductsPage() {
       return;
     }
 
-    createCategoryMutation.mutate({
-      name: newCategoryName.trim(),
-      sortOrder: (displayCategories.length + 1) * 10,
-    });
+    if (categoryModalType === "create") {
+      createCategoryMutation.mutate({
+        name: newCategoryName.trim(),
+        sortOrder: (displayCategories.length + 1) * 10,
+      });
+    } else if (categoryModalType === "edit" && selectedCategoryToEdit) {
+      updateCategoryMutation.mutate({
+        id: selectedCategoryToEdit.id,
+        name: newCategoryName.trim(),
+      });
+    }
+  };
+
+  const openCreateCategoryModal = () => {
+    setCategoryModalType("create");
+    setNewCategoryName("");
+    setSelectedCategoryToEdit(null);
+    setShowCategoryModal(true);
+  };
+
+  const openEditCategoryModal = (category: ProductCategory) => {
+    setCategoryModalType("edit");
+    setNewCategoryName(category.name);
+    setSelectedCategoryToEdit(category);
+    setShowCategoryModal(true);
+  };
+
+  const handleDeleteCategory = (categoryId: string) => {
+    if (confirm("Вы уверены, что хотите удалить эту категорию? Продукты останутся, но потеряют связь с категорией.")) {
+      deleteCategoryMutation.mutate(categoryId);
+    }
   };
 
   if (isLoading) {
@@ -138,13 +220,21 @@ export function ProductsPage() {
             <>
               <Dialog open={showCategoryModal} onOpenChange={setShowCategoryModal}>
                 <DialogTrigger asChild>
-                  <Button variant="outline" size="sm">
+                  <Button variant="outline" size="sm" onClick={openCreateCategoryModal}>
                     📂 Категория
                   </Button>
                 </DialogTrigger>
                 <DialogContent>
                   <DialogHeader>
-                    <DialogTitle>Создать категорию</DialogTitle>
+                    <DialogTitle>
+                      {categoryModalType === "create" ? "Создать категорию" : "Редактировать категорию"}
+                    </DialogTitle>
+                    <DialogDescription>
+                      {categoryModalType === "create" 
+                        ? "Введите название новой категории продуктов"
+                        : "Измените название категории продуктов"
+                      }
+                    </DialogDescription>
                   </DialogHeader>
                   <div className="space-y-4">
                     <Input
@@ -163,10 +253,13 @@ export function ProductsPage() {
                       </Button>
                       <Button
                         onClick={handleCreateCategory}
-                        disabled={createCategoryMutation.isPending}
+                        disabled={createCategoryMutation.isPending || updateCategoryMutation.isPending}
                         className="flex-1 bg-primary-500 hover:bg-primary-600"
                       >
-                        {createCategoryMutation.isPending ? "Создание..." : "Создать"}
+                        {createCategoryMutation.isPending || updateCategoryMutation.isPending 
+                          ? "Сохранение..." 
+                          : categoryModalType === "create" ? "Создать" : "Сохранить"
+                        }
                       </Button>
                     </div>
                   </div>
@@ -219,18 +312,45 @@ export function ProductsPage() {
           Все
         </button>
         {displayCategories.map((category) => (
-          <button
-            key={category.id}
-            onClick={() => setSelectedCategory(category.id)}
-            className={cn(
-              "px-4 py-2 rounded-lg font-medium transition-colors whitespace-nowrap",
-              selectedCategory === category.id
-                ? "bg-primary-500 text-white"
-                : "text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
+          <div key={category.id} className="relative group">
+            <button
+              onClick={() => setSelectedCategory(category.id)}
+              className={cn(
+                "px-4 py-2 rounded-lg font-medium transition-colors whitespace-nowrap",
+                selectedCategory === category.id
+                  ? "bg-primary-500 text-white"
+                  : "text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
+              )}
+            >
+              {category.name}
+            </button>
+            {user?.role === "manager" && (
+              <div className="absolute top-0 right-0 -mt-1 -mr-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                <div className="flex gap-1">
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openEditCategoryModal(category);
+                    }}
+                    className="w-5 h-5 bg-blue-500 text-white rounded-full text-xs flex items-center justify-center hover:bg-blue-600"
+                    title="Редактировать"
+                  >
+                    ✏️
+                  </button>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDeleteCategory(category.id);
+                    }}
+                    className="w-5 h-5 bg-red-500 text-white rounded-full text-xs flex items-center justify-center hover:bg-red-600"
+                    title="Удалить"
+                  >
+                    🗑️
+                  </button>
+                </div>
+              </div>
             )}
-          >
-            {category.name}
-          </button>
+          </div>
         ))}
       </div>
 
