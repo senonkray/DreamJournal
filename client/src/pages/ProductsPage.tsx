@@ -18,6 +18,7 @@ export function ProductsPage() {
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedProduct, setSelectedProduct] = useState<ProductWithInventory | null>(null);
   const [modalType, setModalType] = useState<"arrival" | "writeoff" | "add" | "edit" | null>(null);
+  const [expandedProduct, setExpandedProduct] = useState<string | null>(null);
 
   const { data: inventory, isLoading } = useQuery<ProductWithInventory[]>({
     queryKey: ["/api/inventory", user?.venueId],
@@ -148,62 +149,90 @@ export function ProductsPage() {
 
       {/* Products List */}
       <div className="space-y-3">
-        {filteredProducts.map((item) => (
-          <div key={item.id} className="bg-white dark:bg-gray-700 rounded-xl p-4 material-shadow">
-            <div className="flex items-center justify-between">
-              <div className="flex-1">
-                <div className="flex items-center space-x-2">
+        {filteredProducts.map((item) => {
+          const isExpanded = expandedProduct === item.id;
+          
+          return (
+            <div key={item.id} className="bg-white dark:bg-gray-700 rounded-xl material-shadow overflow-hidden">
+              {/* Main Product Row - Always Visible */}
+              <div 
+                className="flex items-center justify-between p-4 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors"
+                onClick={() => setExpandedProduct(isExpanded ? null : item.id)}
+              >
+                <div className="flex-1">
                   <p className="font-medium text-gray-900 dark:text-white">{item.product.name}</p>
-                  {user?.role === "manager" && (
-                    <button
-                      onClick={() => openProductModal(item, "edit")}
-                      className="text-gray-400 hover:text-primary-500 transition-colors"
-                    >
-                      <span className="material-icons text-sm">edit</span>
-                    </button>
-                  )}
                 </div>
-                <p className="text-sm text-gray-500 dark:text-gray-400">{item.category.name}</p>
-                <p className={cn(
-                  "text-xs mt-1",
-                  item.currentStock > 0 
-                    ? "text-gray-400 dark:text-gray-500"
-                    : "text-red-500"
-                )}>
-                  Остаток: {item.currentStock} {item.product.unit}
-                </p>
+                
+                {/* Toggle Switch - Always Visible */}
+                <Switch
+                  checked={item.isAvailable}
+                  onCheckedChange={(checked) => handleProductToggle(item.productId || "", checked)}
+                  disabled={toggleProductMutation.isPending}
+                  onClick={(e) => e.stopPropagation()}
+                />
               </div>
-              {/* Toggle Switch */}
-              <Switch
-                checked={item.isAvailable}
-                onCheckedChange={(checked) => handleProductToggle(item.productId || "", checked)}
-                disabled={toggleProductMutation.isPending}
-              />
-            </div>
 
-            {/* Action Buttons */}
-            <div className="flex space-x-2 mt-3 pt-3 border-t border-gray-100 dark:border-gray-600">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => openProductModal(item, "arrival")}
-                className="flex-1 bg-green-50 dark:bg-green-900/20 text-green-600 dark:text-green-400 border-green-200 dark:border-green-800 hover:bg-green-100 dark:hover:bg-green-900/30"
-              >
-                <span className="material-icons text-sm mr-1">add_box</span>
-                Приход
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => openProductModal(item, "writeoff")}
-                className="flex-1 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 border-red-200 dark:border-red-800 hover:bg-red-100 dark:hover:bg-red-900/30"
-              >
-                <span className="material-icons text-sm mr-1">remove_box</span>
-                Списание
-              </Button>
+              {/* Expanded Details - Only when clicked */}
+              {isExpanded && (
+                <div className="px-4 pb-4 border-t border-gray-100 dark:border-gray-600 bg-gray-50 dark:bg-gray-800">
+                  {/* Product Details */}
+                  <div className="pt-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm text-gray-500 dark:text-gray-400">Категория: {item.category.name}</p>
+                      {user?.role === "manager" && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openProductModal(item, "edit");
+                          }}
+                          className="text-gray-400 hover:text-primary-500 transition-colors"
+                        >
+                          <span className="material-icons text-sm">edit</span>
+                        </button>
+                      )}
+                    </div>
+                    <p className={cn(
+                      "text-sm",
+                      item.currentStock > 0 
+                        ? "text-gray-600 dark:text-gray-300"
+                        : "text-red-500"
+                    )}>
+                      Остаток: {item.currentStock} {item.product.unit}
+                    </p>
+                  </div>
+
+                  {/* Action Buttons */}
+                  <div className="flex space-x-2 mt-4">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openProductModal(item, "arrival");
+                      }}
+                      className="flex-1 bg-green-50 dark:bg-green-900/20 text-green-600 dark:text-green-400 border-green-200 dark:border-green-800 hover:bg-green-100 dark:hover:bg-green-900/30"
+                    >
+                      <span className="material-icons text-sm mr-1">add_box</span>
+                      Приход
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openProductModal(item, "writeoff");
+                      }}
+                      className="flex-1 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 border-red-200 dark:border-red-800 hover:bg-red-100 dark:hover:bg-red-900/30"
+                    >
+                      <span className="material-icons text-sm mr-1">remove_box</span>
+                      Списание
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {filteredProducts.length === 0 && (
