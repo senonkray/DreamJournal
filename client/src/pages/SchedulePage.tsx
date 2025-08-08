@@ -384,35 +384,32 @@ export function SchedulePage() {
                 onClick={() => handleDayClick(day.date)}
                 disabled={!selectedBartender || (selectedBartender !== "all" && user?.role !== "manager")}
                 className={cn(
-                  "min-h-[60px] p-2 rounded-lg transition-all border",
-                  day.schedule 
-                    ? getShiftTypeClass(day.schedule.shiftType)
-                    : day.allSchedules && day.allSchedules.length > 0
-                    ? "bg-blue-100 dark:bg-blue-800 border-blue-200 dark:border-blue-600 text-blue-900 dark:text-blue-100"
-                    : "bg-gray-50 dark:bg-gray-600 border-gray-200 dark:border-gray-500 hover:bg-gray-100 dark:hover:bg-gray-500",
+                  "min-h-[60px] p-2 rounded-lg transition-all border bg-white dark:bg-gray-700 border-gray-200 dark:border-gray-600",
+                  "hover:bg-gray-50 dark:hover:bg-gray-600",
                   selectedBartender && (selectedBartender === "all" || user?.role === "manager") 
                     ? "cursor-pointer" 
                     : "cursor-not-allowed opacity-50"
                 )}
               >
-                <div className="text-sm font-medium mb-1">{day.day}</div>
+                <div className="text-sm font-medium mb-1 text-gray-900 dark:text-white">{day.day}</div>
                 
                 {/* Для конкретного бармена */}
                 {day.schedule ? (
-                  <div className="text-xs">
-                    {getShiftTypeName(day.schedule.shiftType)}
+                  <div className="text-xs text-gray-700 dark:text-gray-300">
+                    {bartenders?.find(b => b.id === selectedBartender)?.nickname || 'Бармен'}
                     {day.schedule.startTime && day.schedule.endTime && (
-                      <div className="mt-1">{day.schedule.startTime}-{day.schedule.endTime}</div>
+                      <div className="mt-1 text-xs text-gray-500">{day.schedule.startTime}-{day.schedule.endTime}</div>
                     )}
                   </div>
                 ) : selectedBartender === "all" && day.allSchedules && day.allSchedules.length > 0 ? (
-                  /* Для общего графика - показываем имена всех работающих барменов */
-                  <div className="text-xs overflow-hidden">
+                  /* Для общего графика - показываем только имена работающих барменов */
+                  <div className="text-xs overflow-hidden space-y-1">
                     {day.allSchedules.map((schedule: Schedule, schedIndex: number) => {
                       const bartender = bartenders?.find(b => b.id === schedule.userId);
+                      const displayName = bartender?.nickname || bartender?.fullName || 'Бармен';
                       return (
-                        <div key={`${day.date}-${schedIndex}`} className="truncate leading-tight">
-                          {bartender?.nickname}: {getShiftTypeName(schedule.shiftType)}
+                        <div key={`${day.date}-${schedIndex}`} className="truncate leading-tight text-gray-700 dark:text-gray-300 font-medium">
+                          {displayName}
                         </div>
                       );
                     })}
@@ -427,6 +424,34 @@ export function SchedulePage() {
           })}
         </div>
       </div>
+
+      {/* Legend - показываем только для общего графика */}
+      {selectedBartender === "all" && (
+        <div className="bg-white dark:bg-gray-700 rounded-xl material-shadow p-4 mb-4">
+          <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">Обозначения статусов смен:</h3>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="flex items-center space-x-2">
+              <div className="w-4 h-4 rounded bg-green-500"></div>
+              <span className="text-xs text-gray-700 dark:text-gray-300">Рабочий день</span>
+            </div>
+            <div className="flex items-center space-x-2">
+              <div className="w-4 h-4 rounded bg-red-500"></div>
+              <span className="text-xs text-gray-700 dark:text-gray-300">Выходной</span>
+            </div>
+            <div className="flex items-center space-x-2">
+              <div className="w-4 h-4 rounded bg-orange-500"></div>
+              <span className="text-xs text-gray-700 dark:text-gray-300">Пол смены</span>
+            </div>
+            <div className="flex items-center space-x-2">
+              <div className="w-4 h-4 rounded bg-blue-500"></div>
+              <span className="text-xs text-gray-700 dark:text-gray-300">Указанное время</span>
+            </div>
+          </div>
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
+            * В ячейках календаря отображаются только имена работающих барменов
+          </p>
+        </div>
+      )}
 
       {/* Day Schedule Modal */}
       <Popover open={showDayModal} onOpenChange={setShowDayModal}>
