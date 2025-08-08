@@ -136,7 +136,14 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createRecipe(recipe: InsertRecipe): Promise<Recipe> {
-    const [newRecipe] = await db.insert(recipes).values([recipe]).returning();
+    // Ensure proper typing for JSONB array fields
+    const recipeData = {
+      ...recipe,
+      instructions: recipe.instructions || [],
+      ingredients: recipe.ingredients || [],
+      venueIds: recipe.venueIds || []
+    };
+    const [newRecipe] = await db.insert(recipes).values(recipeData).returning();
     return newRecipe;
   }
 
