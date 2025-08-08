@@ -3,7 +3,7 @@ import type { User } from "@shared/schema";
 
 interface AuthContextType {
   user: User | null;
-  login: (username: string, pin: string) => Promise<boolean>;
+  login: (pin: string) => Promise<boolean>;
   logout: () => void;
   isLoading: boolean;
 }
@@ -28,13 +28,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setIsLoading(false);
   }, []);
 
-  const login = async (username: string, pin: string): Promise<boolean> => {
+  const login = async (pin: string): Promise<boolean> => {
     try {
       setIsLoading(true);
       const response = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, pin }),
+        body: JSON.stringify({ pin }),
       });
 
       if (response.ok) {

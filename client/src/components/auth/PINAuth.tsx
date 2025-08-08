@@ -18,8 +18,6 @@ interface PINAuthProps {
 
 export function PINAuth({ onSuccess }: PINAuthProps) {
   const [pin, setPin] = useState("");
-  const [username, setUsername] = useState("");
-  const [showUsernameInput, setShowUsernameInput] = useState(false);
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const { login } = useAuth();
@@ -47,28 +45,16 @@ export function PINAuth({ onSuccess }: PINAuthProps) {
       return;
     }
 
-    if (!showUsernameInput) {
-      setShowUsernameInput(true);
-      return;
-    }
-
-    if (!username.trim()) {
-      setError("Введите имя пользователя");
-      return;
-    }
-
     setIsLoading(true);
     setError("");
 
     try {
-      const success = await login(username, pinValue);
+      const success = await login(pinValue);
       if (success) {
         onSuccess();
       } else {
-        setError("Неверный ПИН-код или имя пользователя");
+        setError("Неверный ПИН-код");
         setPin("");
-        setUsername("");
-        setShowUsernameInput(false);
       }
     } catch (error) {
       setError("Ошибка входа в систему");
@@ -76,10 +62,6 @@ export function PINAuth({ onSuccess }: PINAuthProps) {
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const handleManagerLogin = () => {
-    setShowUsernameInput(true);
   };
 
   return (
@@ -93,44 +75,23 @@ export function PINAuth({ onSuccess }: PINAuthProps) {
           <p className="text-primary-50 dark:text-gray-300">Управление баром</p>
         </div>
 
-        {!showUsernameInput ? (
-          <div className="mb-6">
-            <p className="text-lg mb-4">Введите ПИН-код</p>
-            <div className="flex justify-center mb-6">
-              <InputOTP
-                maxLength={4}
-                value={pin}
-                onChange={setPin}
-              >
-                <InputOTPGroup className="gap-4">
-                  <InputOTPSlot index={0} />
-                  <InputOTPSlot index={1} />
-                  <InputOTPSlot index={2} />
-                  <InputOTPSlot index={3} />
-                </InputOTPGroup>
-              </InputOTP>
-            </div>
-          </div>
-        ) : (
-          <div className="mb-6">
-            <p className="text-lg mb-4">Введите имя пользователя</p>
-            <input
-              type="text"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              className="w-full p-3 bg-white/10 border-2 border-white/50 rounded-lg text-white placeholder-white/70 mb-4"
-              placeholder="Имя пользователя"
-              autoFocus
-            />
-            <Button
-              onClick={() => handleSubmit()}
-              disabled={isLoading || !username.trim() || pin.length !== 4}
-              className="w-full bg-white/20 hover:bg-white/30 text-white"
+        <div className="mb-6">
+          <p className="text-lg mb-4">Введите ПИН-код</p>
+          <div className="flex justify-center mb-6">
+            <InputOTP
+              maxLength={4}
+              value={pin}
+              onChange={setPin}
             >
-              {isLoading ? "Вход..." : "Войти"}
-            </Button>
+              <InputOTPGroup className="gap-4">
+                <InputOTPSlot index={0} />
+                <InputOTPSlot index={1} />
+                <InputOTPSlot index={2} />
+                <InputOTPSlot index={3} />
+              </InputOTPGroup>
+            </InputOTP>
           </div>
-        )}
+        </div>
 
         {error && (
           <div className="mb-4 p-3 bg-red-500/20 border border-red-500/50 rounded-lg">
@@ -138,75 +99,51 @@ export function PINAuth({ onSuccess }: PINAuthProps) {
           </div>
         )}
 
-        {!showUsernameInput && (
-          <>
-            {/* Numeric Keypad */}
-            <div className="grid grid-cols-3 gap-4 max-w-xs mx-auto mb-8">
-              {NUMERIC_KEYPAD.flat().map((key, index) => (
-                <Button
-                  key={index}
-                  variant="ghost"
-                  size="lg"
-                  className={`w-16 h-16 bg-white/10 rounded-full text-xl font-medium text-white hover:bg-white/20 ${
-                    key === null ? "invisible" : ""
-                  }`}
-                  onClick={() => {
-                    if (key === "backspace") {
-                      handlePinDelete();
-                    } else if (typeof key === "number") {
-                      handlePinInput(key);
-                    }
-                  }}
-                  disabled={key === null}
-                >
-                  {key === "backspace" ? (
-                    <span className="material-icons">backspace</span>
-                  ) : (
-                    key
-                  )}
-                </Button>
-              ))}
-            </div>
+        {/* Numeric Keypad */}
+        <div className="grid grid-cols-3 gap-4 max-w-xs mx-auto mb-8">
+          {NUMERIC_KEYPAD.flat().map((key, index) => (
+            <Button
+              key={index}
+              variant="ghost"
+              size="lg"
+              className={`w-16 h-16 bg-white/10 rounded-full text-xl font-medium text-white hover:bg-white/20 ${
+                key === null ? "invisible" : ""
+              }`}
+              onClick={() => {
+                if (key === "backspace") {
+                  handlePinDelete();
+                } else if (typeof key === "number") {
+                  handlePinInput(key);
+                }
+              }}
+              disabled={key === null || isLoading}
+            >
+              {key === "backspace" ? (
+                <span className="material-icons">backspace</span>
+              ) : (
+                key
+              )}
+            </Button>
+          ))}
+        </div>
 
-            <div className="flex justify-between items-center">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleManagerLogin}
-                className="text-white/70 hover:text-white underline"
-              >
-                Вход для барменеджера
-              </Button>
-              
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={toggleTheme}
-                className="text-white/70 hover:text-white"
-              >
-                <span className="material-icons">
-                  {theme === "dark" ? "light_mode" : "dark_mode"}
-                </span>
-              </Button>
-            </div>
-          </>
-        )}
-
-        {showUsernameInput && (
+        <div className="flex justify-center">
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => {
-              setShowUsernameInput(false);
-              setUsername("");
-              setPin("");
-              setError("");
-            }}
-            className="text-white/70 hover:text-white underline"
+            onClick={toggleTheme}
+            className="text-white/70 hover:text-white"
           >
-            Назад к ПИН-коду
+            <span className="material-icons">
+              {theme === "dark" ? "light_mode" : "dark_mode"}
+            </span>
           </Button>
-        )}
+        </div>
+
+        <div className="mt-6 text-xs text-white/60">
+          <p>Тестовые ПИН-коды:</p>
+          <p>Бармен: 1234 | Менеджер: 5678 | Админ: 9999</p>
+        </div>
       </div>
     </div>
   );

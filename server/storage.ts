@@ -14,6 +14,7 @@ export interface IStorage {
   // User management
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
+  getUserByPin(pin: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
   updateUser(id: string, updates: Partial<InsertUser>): Promise<User | undefined>;
 
@@ -65,6 +66,20 @@ export class DatabaseStorage implements IStorage {
   async getUserByUsername(username: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.username, username));
     return user || undefined;
+  }
+
+  async getUserByPin(pin: string): Promise<User | undefined> {
+    // Since we need to check the hash, we get all users and compare
+    const allUsers = await db.select().from(users);
+    const bcrypt = await import('bcrypt');
+    
+    for (const user of allUsers) {
+      if (await bcrypt.compare(pin, user.pinHash)) {
+        return user;
+      }
+    }
+    
+    return undefined;
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {

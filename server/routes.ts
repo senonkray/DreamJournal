@@ -9,20 +9,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Authentication
   app.post("/api/auth/login", async (req, res) => {
     try {
-      const { username, pin } = req.body;
+      const { pin } = req.body;
       
-      if (!username || !pin) {
-        return res.status(400).json({ error: "Username and PIN are required" });
+      if (!pin) {
+        return res.status(400).json({ error: "PIN is required" });
       }
 
-      const user = await storage.getUserByUsername(username);
+      const user = await storage.getUserByPin(pin);
       if (!user) {
-        return res.status(401).json({ error: "Invalid credentials" });
+        return res.status(401).json({ error: "Invalid PIN" });
       }
 
       const pinValid = await bcrypt.compare(pin, user.pinHash);
       if (!pinValid) {
-        return res.status(401).json({ error: "Invalid credentials" });
+        return res.status(401).json({ error: "Invalid PIN" });
       }
 
       if (!user.isActive) {
