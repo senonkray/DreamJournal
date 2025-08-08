@@ -1,0 +1,268 @@
+import { 
+  users, venues, recipeCategories, recipes, productCategories, products, 
+  productInventory, productMovements, schedules, notifications,
+  type User, type InsertUser, type Venue, type InsertVenue, 
+  type RecipeCategory, type InsertRecipeCategory, type Recipe, type InsertRecipe,
+  type ProductCategory, type InsertProductCategory, type Product, type InsertProduct,
+  type ProductInventory, type InsertProductInventory, type ProductMovement, type InsertProductMovement,
+  type Schedule, type InsertSchedule, type Notification, type InsertNotification
+} from "@shared/schema";
+import { db } from "./db";
+import { eq, and, desc, asc, sql, inArray } from "drizzle-orm";
+
+export interface IStorage {
+  // User management
+  getUser(id: string): Promise<User | undefined>;
+  getUserByUsername(username: string): Promise<User | undefined>;
+  createUser(user: InsertUser): Promise<User>;
+  updateUser(id: string, updates: Partial<InsertUser>): Promise<User | undefined>;
+
+  // Venues
+  getVenues(): Promise<Venue[]>;
+  getVenue(id: string): Promise<Venue | undefined>;
+  createVenue(venue: InsertVenue): Promise<Venue>;
+
+  // Recipe categories and recipes
+  getRecipeCategories(): Promise<RecipeCategory[]>;
+  getRecipesByCategory(categoryId: string): Promise<Recipe[]>;
+  getRecipesForVenue(venueId: string): Promise<Recipe[]>;
+  getRecipe(id: string): Promise<Recipe | undefined>;
+  createRecipe(recipe: InsertRecipe): Promise<Recipe>;
+  updateRecipe(id: string, updates: Partial<InsertRecipe>): Promise<Recipe | undefined>;
+
+  // Product categories and products
+  getProductCategories(): Promise<ProductCategory[]>;
+  getProducts(): Promise<Product[]>;
+  getProduct(id: string): Promise<Product | undefined>;
+  createProduct(product: InsertProduct): Promise<Product>;
+  
+  // Product inventory
+  getProductInventoryByVenue(venueId: string): Promise<(ProductInventory & { product: Product; category: ProductCategory })[]>;
+  updateProductInventory(productId: string, venueId: string, updates: Partial<InsertProductInventory>): Promise<ProductInventory | undefined>;
+  
+  // Product movements
+  createProductMovement(movement: InsertProductMovement): Promise<ProductMovement>;
+  getProductMovements(venueId: string, limit?: number): Promise<(ProductMovement & { product: Product; user: User })[]>;
+
+  // Schedules
+  getSchedulesByUser(userId: string, month: string): Promise<Schedule[]>;
+  getSchedulesByVenue(venueId: string, month: string): Promise<(Schedule & { user: User })[]>;
+  createSchedule(schedule: InsertSchedule): Promise<Schedule>;
+  updateSchedule(id: string, updates: Partial<InsertSchedule>): Promise<Schedule | undefined>;
+
+  // Notifications
+  getNotificationsByUser(userId: string): Promise<Notification[]>;
+  createNotification(notification: InsertNotification): Promise<Notification>;
+  markNotificationRead(id: string): Promise<void>;
+}
+
+export class DatabaseStorage implements IStorage {
+  async getUser(id: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user || undefined;
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user || undefined;
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const [user] = await db.insert(users).values(insertUser).returning();
+    return user;
+  }
+
+  async updateUser(id: string, updates: Partial<InsertUser>): Promise<User | undefined> {
+    const [user] = await db.update(users).set(updates).where(eq(users.id, id)).returning();
+    return user || undefined;
+  }
+
+  async getVenues(): Promise<Venue[]> {
+    return await db.select().from(venues).where(eq(venues.isActive, true)).orderBy(asc(venues.name));
+  }
+
+  async getVenue(id: string): Promise<Venue | undefined> {
+    const [venue] = await db.select().from(venues).where(eq(venues.id, id));
+    return venue || undefined;
+  }
+
+  async createVenue(venue: InsertVenue): Promise<Venue> {
+    const [newVenue] = await db.insert(venues).values(venue).returning();
+    return newVenue;
+  }
+
+  async getRecipeCategories(): Promise<RecipeCategory[]> {
+    return await db.select().from(recipeCategories)
+      .where(eq(recipeCategories.isActive, true))
+      .orderBy(asc(recipeCategories.sortOrder));
+  }
+
+  async getRecipesByCategory(categoryId: string): Promise<Recipe[]> {
+    return await db.select().from(recipes)
+      .where(and(
+        eq(recipes.categoryId, categoryId),
+        eq(recipes.isActive, true)
+      ))
+      .orderBy(asc(recipes.name));
+  }
+
+  async getRecipesForVenue(venueId: string): Promise<Recipe[]> {
+    return await db.select().from(recipes)
+      .where(and(
+        eq(recipes.isActive, true),
+        sql`(${recipes.venueType} = 'all' OR ${venueId} = ANY(${recipes.venueIds}))`
+      ))
+      .orderBy(asc(recipes.name));
+  }
+
+  async getRecipe(id: string): Promise<Recipe | undefined> {
+    const [recipe] = await db.select().from(recipes).where(eq(recipes.id, id));
+    return recipe || undefined;
+  }
+
+  async createRecipe(recipe: InsertRecipe): Promise<Recipe> {
+    const [newRecipe] = await db.insert(recipes).values(recipe).returning();
+    return newRecipe;
+  }
+
+  async updateRecipe(id: string, updates: Partial<InsertRecipe>): Promise<Recipe | undefined> {
+    const [recipe] = await db.update(recipes).set(updates).where(eq(recipes.id, id)).returning();
+    return recipe || undefined;
+  }
+
+  async getProductCategories(): Promise<ProductCategory[]> {
+    return await db.select().from(productCategories)
+      .where(eq(productCategories.isActive, true))
+      .orderBy(asc(productCategories.sortOrder));
+  }
+
+  async getProducts(): Promise<Product[]> {
+    return await db.select().from(products)
+      .where(eq(products.isActive, true))
+      .orderBy(asc(products.name));
+  }
+
+  async getProduct(id: string): Promise<Product | undefined> {
+    const [product] = await db.select().from(products).where(eq(products.id, id));
+    return product || undefined;
+  }
+
+  async createProduct(product: InsertProduct): Promise<Product> {
+    const [newProduct] = await db.insert(products).values(product).returning();
+    return newProduct;
+  }
+
+  async getProductInventoryByVenue(venueId: string): Promise<(ProductInventory & { product: Product; category: ProductCategory })[]> {
+    return await db.select({
+      id: productInventory.id,
+      productId: productInventory.productId,
+      venueId: productInventory.venueId,
+      currentStock: productInventory.currentStock,
+      isAvailable: productInventory.isAvailable,
+      lastUpdated: productInventory.lastUpdated,
+      product: products,
+      category: productCategories,
+    })
+    .from(productInventory)
+    .innerJoin(products, eq(productInventory.productId, products.id))
+    .innerJoin(productCategories, eq(products.categoryId, productCategories.id))
+    .where(eq(productInventory.venueId, venueId))
+    .orderBy(asc(productCategories.sortOrder), asc(products.name));
+  }
+
+  async updateProductInventory(productId: string, venueId: string, updates: Partial<InsertProductInventory>): Promise<ProductInventory | undefined> {
+    const [inventory] = await db.update(productInventory)
+      .set({ ...updates, lastUpdated: sql`now()` })
+      .where(and(
+        eq(productInventory.productId, productId),
+        eq(productInventory.venueId, venueId)
+      ))
+      .returning();
+    return inventory || undefined;
+  }
+
+  async createProductMovement(movement: InsertProductMovement): Promise<ProductMovement> {
+    const [newMovement] = await db.insert(productMovements).values(movement).returning();
+    return newMovement;
+  }
+
+  async getProductMovements(venueId: string, limit = 50): Promise<(ProductMovement & { product: Product; user: User })[]> {
+    return await db.select({
+      id: productMovements.id,
+      productId: productMovements.productId,
+      venueId: productMovements.venueId,
+      userId: productMovements.userId,
+      type: productMovements.type,
+      quantity: productMovements.quantity,
+      reason: productMovements.reason,
+      photoUrl: productMovements.photoUrl,
+      createdAt: productMovements.createdAt,
+      product: products,
+      user: users,
+    })
+    .from(productMovements)
+    .innerJoin(products, eq(productMovements.productId, products.id))
+    .innerJoin(users, eq(productMovements.userId, users.id))
+    .where(eq(productMovements.venueId, venueId))
+    .orderBy(desc(productMovements.createdAt))
+    .limit(limit);
+  }
+
+  async getSchedulesByUser(userId: string, month: string): Promise<Schedule[]> {
+    return await db.select().from(schedules)
+      .where(and(
+        eq(schedules.userId, userId),
+        sql`${schedules.date} LIKE ${month + '%'}`
+      ))
+      .orderBy(asc(schedules.date));
+  }
+
+  async getSchedulesByVenue(venueId: string, month: string): Promise<(Schedule & { user: User })[]> {
+    return await db.select({
+      id: schedules.id,
+      userId: schedules.userId,
+      venueId: schedules.venueId,
+      date: schedules.date,
+      shiftType: schedules.shiftType,
+      startTime: schedules.startTime,
+      endTime: schedules.endTime,
+      isApproved: schedules.isApproved,
+      createdAt: schedules.createdAt,
+      user: users,
+    })
+    .from(schedules)
+    .innerJoin(users, eq(schedules.userId, users.id))
+    .where(and(
+      eq(schedules.venueId, venueId),
+      sql`${schedules.date} LIKE ${month + '%'}`
+    ))
+    .orderBy(asc(schedules.date));
+  }
+
+  async createSchedule(schedule: InsertSchedule): Promise<Schedule> {
+    const [newSchedule] = await db.insert(schedules).values(schedule).returning();
+    return newSchedule;
+  }
+
+  async updateSchedule(id: string, updates: Partial<InsertSchedule>): Promise<Schedule | undefined> {
+    const [schedule] = await db.update(schedules).set(updates).where(eq(schedules.id, id)).returning();
+    return schedule || undefined;
+  }
+
+  async getNotificationsByUser(userId: string): Promise<Notification[]> {
+    return await db.select().from(notifications)
+      .where(eq(notifications.userId, userId))
+      .orderBy(desc(notifications.createdAt));
+  }
+
+  async createNotification(notification: InsertNotification): Promise<Notification> {
+    const [newNotification] = await db.insert(notifications).values(notification).returning();
+    return newNotification;
+  }
+
+  async markNotificationRead(id: string): Promise<void> {
+    await db.update(notifications).set({ isRead: true }).where(eq(notifications.id, id));
+  }
+}
+
+export const storage = new DatabaseStorage();

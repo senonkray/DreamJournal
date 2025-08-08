@@ -1,0 +1,315 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import { storage } from "./storage";
+import bcrypt from "bcrypt";
+import { z } from "zod";
+import { insertUserSchema, insertProductMovementSchema, insertScheduleSchema } from "@shared/schema";
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  // Authentication
+  app.post("/api/auth/login", async (req, res) => {
+    try {
+      const { username, pin } = req.body;
+      
+      if (!username || !pin) {
+        return res.status(400).json({ error: "Username and PIN are required" });
+      }
+
+      const user = await storage.getUserByUsername(username);
+      if (!user) {
+        return res.status(401).json({ error: "Invalid credentials" });
+      }
+
+      const pinValid = await bcrypt.compare(pin, user.pinHash);
+      if (!pinValid) {
+        return res.status(401).json({ error: "Invalid credentials" });
+      }
+
+      if (!user.isActive) {
+        return res.status(401).json({ error: "Account is disabled" });
+      }
+
+      // Return user without sensitive data
+      const { pinHash, ...userWithoutPin } = user;
+      res.json({ user: userWithoutPin });
+    } catch (error) {
+      console.error("Login error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get venues
+  app.get("/api/venues", async (req, res) => {
+    try {
+      const venues = await storage.getVenues();
+      res.json(venues);
+    } catch (error) {
+      console.error("Error fetching venues:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Recipe categories
+  app.get("/api/recipe-categories", async (req, res) => {
+    try {
+      const categories = await storage.getRecipeCategories();
+      res.json(categories);
+    } catch (error) {
+      console.error("Error fetching recipe categories:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Recipes by category
+  app.get("/api/recipes/category/:categoryId", async (req, res) => {
+    try {
+      const { categoryId } = req.params;
+      const recipes = await storage.getRecipesByCategory(categoryId);
+      res.json(recipes);
+    } catch (error) {
+      console.error("Error fetching recipes:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Recipes for venue
+  app.get("/api/recipes/venue/:venueId", async (req, res) => {
+    try {
+      const { venueId } = req.params;
+      const recipes = await storage.getRecipesForVenue(venueId);
+      res.json(recipes);
+    } catch (error) {
+      console.error("Error fetching venue recipes:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Recipe details
+  app.get("/api/recipes/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const recipe = await storage.getRecipe(id);
+      if (!recipe) {
+        return res.status(404).json({ error: "Recipe not found" });
+      }
+      res.json(recipe);
+    } catch (error) {
+      console.error("Error fetching recipe:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Product categories
+  app.get("/api/product-categories", async (req, res) => {
+    try {
+      const categories = await storage.getProductCategories();
+      res.json(categories);
+    } catch (error) {
+      console.error("Error fetching product categories:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Product inventory by venue
+  app.get("/api/inventory/:venueId", async (req, res) => {
+    try {
+      const { venueId } = req.params;
+      const inventory = await storage.getProductInventoryByVenue(venueId);
+      res.json(inventory);
+    } catch (error) {
+      console.error("Error fetching inventory:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Update product availability
+  app.patch("/api/inventory/:productId/venue/:venueId", async (req, res) => {
+    try {
+      const { productId, venueId } = req.params;
+      const { isAvailable, currentStock } = req.body;
+      
+      const updated = await storage.updateProductInventory(productId, venueId, {
+        isAvailable,
+        currentStock,
+      });
+      
+      if (!updated) {
+        return res.status(404).json({ error: "Inventory not found" });
+      }
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating inventory:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Create product movement (arrival/writeoff)
+  app.post("/api/movements", async (req, res) => {
+    try {
+      const validatedData = insertProductMovementSchema.parse(req.body);
+      const movement = await storage.createProductMovement(validatedData);
+      
+      // Update inventory based on movement
+      if (movement.type === "arrival") {
+        const currentInventory = await storage.getProductInventoryByVenue(movement.venueId!);
+        const productInventory = currentInventory.find(inv => inv.productId === movement.productId);
+        
+        if (productInventory) {
+          await storage.updateProductInventory(movement.productId!, movement.venueId!, {
+            currentStock: productInventory.currentStock + movement.quantity,
+            isAvailable: true,
+          });
+        }
+      } else if (movement.type === "writeoff") {
+        const currentInventory = await storage.getProductInventoryByVenue(movement.venueId!);
+        const productInventory = currentInventory.find(inv => inv.productId === movement.productId);
+        
+        if (productInventory) {
+          const newStock = Math.max(0, productInventory.currentStock - movement.quantity);
+          await storage.updateProductInventory(movement.productId!, movement.venueId!, {
+            currentStock: newStock,
+          });
+        }
+      }
+      
+      res.json(movement);
+    } catch (error) {
+      console.error("Error creating movement:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get product movements for venue
+  app.get("/api/movements/:venueId", async (req, res) => {
+    try {
+      const { venueId } = req.params;
+      const movements = await storage.getProductMovements(venueId);
+      res.json(movements);
+    } catch (error) {
+      console.error("Error fetching movements:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get schedules for user
+  app.get("/api/schedules/user/:userId", async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const { month } = req.query;
+      
+      if (!month || typeof month !== "string") {
+        return res.status(400).json({ error: "Month parameter is required (YYYY-MM format)" });
+      }
+      
+      const schedules = await storage.getSchedulesByUser(userId, month);
+      res.json(schedules);
+    } catch (error) {
+      console.error("Error fetching user schedules:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get schedules for venue
+  app.get("/api/schedules/venue/:venueId", async (req, res) => {
+    try {
+      const { venueId } = req.params;
+      const { month } = req.query;
+      
+      if (!month || typeof month !== "string") {
+        return res.status(400).json({ error: "Month parameter is required (YYYY-MM format)" });
+      }
+      
+      const schedules = await storage.getSchedulesByVenue(venueId, month);
+      res.json(schedules);
+    } catch (error) {
+      console.error("Error fetching venue schedules:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Create schedule entry (day off request)
+  app.post("/api/schedules", async (req, res) => {
+    try {
+      const scheduleData = insertScheduleSchema.parse(req.body);
+      const schedule = await storage.createSchedule(scheduleData);
+      res.json(schedule);
+    } catch (error) {
+      console.error("Error creating schedule:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Update schedule (approve/reject day off request)
+  app.patch("/api/schedules/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { isApproved, shiftType } = req.body;
+      
+      const updated = await storage.updateSchedule(id, {
+        isApproved,
+        shiftType,
+      });
+      
+      if (!updated) {
+        return res.status(404).json({ error: "Schedule not found" });
+      }
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating schedule:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Get notifications for user
+  app.get("/api/notifications/:userId", async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const notifications = await storage.getNotificationsByUser(userId);
+      res.json(notifications);
+    } catch (error) {
+      console.error("Error fetching notifications:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Mark notification as read
+  app.patch("/api/notifications/:id/read", async (req, res) => {
+    try {
+      const { id } = req.params;
+      await storage.markNotificationRead(id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error marking notification read:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Update user profile
+  app.patch("/api/users/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { nickname, avatarUrl, pinHash } = req.body;
+      
+      const updates: any = {};
+      if (nickname !== undefined) updates.nickname = nickname;
+      if (avatarUrl !== undefined) updates.avatarUrl = avatarUrl;
+      if (pinHash !== undefined) updates.pinHash = pinHash;
+      
+      const updated = await storage.updateUser(id, updates);
+      if (!updated) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      
+      const { pinHash: _, ...userWithoutPin } = updated;
+      res.json(userWithoutPin);
+    } catch (error) {
+      console.error("Error updating user:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  const httpServer = createServer(app);
+  return httpServer;
+}
