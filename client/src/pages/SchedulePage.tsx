@@ -54,6 +54,7 @@ export function SchedulePage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/schedules"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/schedules/user", selectedBartender, currentMonth] });
       toast({
         title: "График обновлен",
         description: "Изменения успешно сохранены",

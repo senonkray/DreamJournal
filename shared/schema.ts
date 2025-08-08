@@ -97,7 +97,7 @@ export const schedules = pgTable("schedules", {
   userId: uuid("user_id").references(() => users.id),
   venueId: uuid("venue_id").references(() => venues.id),
   date: text("date").notNull(), // YYYY-MM-DD format
-  shiftType: text("shift_type", { enum: ["work", "off", "requested_off"] }).notNull(),
+  shiftType: text("shift_type", { enum: ["work", "off", "requested_off", "half_shift", "custom"] }).notNull(),
   startTime: text("start_time"),
   endTime: text("end_time"),
   isApproved: boolean("is_approved").notNull().default(true),
