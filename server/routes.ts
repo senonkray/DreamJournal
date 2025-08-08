@@ -83,6 +83,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Update recipe category (manager only)
+  app.patch("/api/recipe-categories/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { name, imageUrl, sortOrder, isActive } = req.body;
+      
+      const updates: any = {};
+      if (name !== undefined) updates.name = name.trim();
+      if (imageUrl !== undefined) updates.imageUrl = imageUrl;
+      if (sortOrder !== undefined) updates.sortOrder = sortOrder;
+      if (isActive !== undefined) updates.isActive = isActive;
+      
+      const updated = await storage.updateRecipeCategory(id, updates);
+      if (!updated) {
+        return res.status(404).json({ error: "Category not found" });
+      }
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating recipe category:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Delete recipe category (manager only)
+  app.delete("/api/recipe-categories/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      
+      const deleted = await storage.deleteRecipeCategory(id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Category not found" });
+      }
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting recipe category:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   // Recipes by category
   app.get("/api/recipes/category/:categoryId", async (req, res) => {
     try {

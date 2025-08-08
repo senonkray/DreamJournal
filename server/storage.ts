@@ -26,6 +26,8 @@ export interface IStorage {
   // Recipe categories and recipes
   getRecipeCategories(): Promise<RecipeCategory[]>;
   createRecipeCategory(category: InsertRecipeCategory): Promise<RecipeCategory>;
+  updateRecipeCategory(id: string, updates: Partial<InsertRecipeCategory>): Promise<RecipeCategory | undefined>;
+  deleteRecipeCategory(id: string): Promise<boolean>;
   getRecipesByCategory(categoryId: string): Promise<Recipe[]>;
   getRecipesForVenue(venueId: string): Promise<Recipe[]>;
   getRecipe(id: string): Promise<Recipe | undefined>;
@@ -125,6 +127,23 @@ export class DatabaseStorage implements IStorage {
   async createRecipeCategory(category: InsertRecipeCategory): Promise<RecipeCategory> {
     const [newCategory] = await db.insert(recipeCategories).values(category).returning();
     return newCategory;
+  }
+
+  async updateRecipeCategory(id: string, updates: Partial<InsertRecipeCategory>): Promise<RecipeCategory | undefined> {
+    const [updated] = await db.update(recipeCategories)
+      .set(updates)
+      .where(eq(recipeCategories.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async deleteRecipeCategory(id: string): Promise<boolean> {
+    // First delete all recipes in this category
+    await db.delete(recipes).where(eq(recipes.categoryId, id));
+    
+    // Then delete the category
+    const result = await db.delete(recipeCategories).where(eq(recipeCategories.id, id));
+    return result.rowCount > 0;
   }
 
   async getRecipesByCategory(categoryId: string): Promise<Recipe[]> {

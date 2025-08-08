@@ -15,10 +15,11 @@ interface RecipeModalProps {
   isOpen: boolean;
   onClose: () => void;
   recipe?: Recipe; // Recipe to edit (optional)
+  defaultCategoryId?: string; // Pre-select category when creating
   onSuccess?: () => void;
 }
 
-export function RecipeModal({ isOpen, onClose, recipe, onSuccess }: RecipeModalProps) {
+export function RecipeModal({ isOpen, onClose, recipe, defaultCategoryId, onSuccess }: RecipeModalProps) {
   const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -46,7 +47,7 @@ export function RecipeModal({ isOpen, onClose, recipe, onSuccess }: RecipeModalP
         );
       } else {
         setName("");
-        setCategoryId("");
+        setCategoryId(defaultCategoryId || "");
         setDescription("");
         setInstructions("");
         setIngredients([{ name: "", amount: "" }]);

@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ArrowLeft, Plus, Edit3 } from "lucide-react";
+import { ArrowLeft, Plus, Edit3, Trash2, Settings } from "lucide-react";
 import type { RecipeCategory, Recipe } from "@shared/schema";
 
 export function RecipesPage() {
@@ -20,6 +20,7 @@ export function RecipesPage() {
   const [showCategoryModal, setShowCategoryModal] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [editingRecipe, setEditingRecipe] = useState<Recipe | null>(null);
+  const [editingCategory, setEditingCategory] = useState<RecipeCategory | null>(null);
 
   const { data: categories, isLoading: categoriesLoading } = useQuery<RecipeCategory[]>({
     queryKey: ["/api/recipe-categories"],
@@ -99,6 +100,21 @@ export function RecipesPage() {
   const handleEditRecipe = (recipe: Recipe) => {
     setEditingRecipe(recipe);
     setShowEditRecipeModal(true);
+  };
+
+  const handleDeleteCategory = async (category: RecipeCategory) => {
+    if (confirm(`Удалить категорию "${category.name}"? Все рецепты в этой категории также будут удалены.`)) {
+      try {
+        const response = await fetch(`/api/recipe-categories/${category.id}`, {
+          method: 'DELETE',
+        });
+        if (response.ok) {
+          queryClient.invalidateQueries({ queryKey: ["/api/recipe-categories"] });
+        }
+      } catch (error) {
+        console.error('Error deleting category:', error);
+      }
+    }
   };
 
   // Если выбрана категория, показываем рецепты этой категории
@@ -209,6 +225,7 @@ export function RecipesPage() {
           <RecipeModal
             isOpen={showAddRecipeModal}
             onClose={() => setShowAddRecipeModal(false)}
+            defaultCategoryId={selectedCategory}
           />
         )}
 
@@ -246,38 +263,76 @@ export function RecipesPage() {
         {displayCategories.map((category) => (
           <div
             key={category.id}
-            onClick={() => handleCategoryClick(category.id)}
-            className="bg-white dark:bg-gray-700 rounded-xl material-shadow overflow-hidden hover:shadow-lg transition-shadow cursor-pointer"
+            className="bg-white dark:bg-gray-700 rounded-xl material-shadow overflow-hidden hover:shadow-lg transition-shadow relative group"
           >
-            <img
-              src={category.imageUrl}
-              alt={category.name}
-              className="w-full h-32 object-cover"
-            />
-            <div className="p-3">
-              <h3 className="font-medium text-gray-900 dark:text-white">{category.name}</h3>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                Нажмите для просмотра рецептов
-              </p>
+            {user?.role === "manager" && (
+              <div className="absolute top-2 right-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity">
+                <div className="flex gap-1">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setEditingCategory(category);
+                      setShowCategoryModal(true);
+                    }}
+                    className="p-1.5 bg-white/80 dark:bg-gray-800/80 hover:bg-white dark:hover:bg-gray-800"
+                  >
+                    <Settings className="w-3 h-3" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDeleteCategory(category);
+                    }}
+                    className="p-1.5 bg-white/80 dark:bg-gray-800/80 hover:bg-red-100 dark:hover:bg-red-900 text-red-600"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </Button>
+                </div>
+              </div>
+            )}
+            <div
+              onClick={() => handleCategoryClick(category.id)}
+              className="cursor-pointer"
+            >
+              <img
+                src={category.imageUrl}
+                alt={category.name}
+                className="w-full h-32 object-cover"
+              />
+              <div className="p-3">
+                <h3 className="font-medium text-gray-900 dark:text-white">{category.name}</h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                  Нажмите для просмотра рецептов
+                </p>
+              </div>
             </div>
           </div>
         ))}
       </div>
 
-      {/* Модал создания категории */}
+      {/* Модал создания/редактирования категории */}
       {showCategoryModal && (
         <CategoryModal
-          onClose={() => setShowCategoryModal(false)}
+          category={editingCategory}
+          onClose={() => {
+            setShowCategoryModal(false);
+            setEditingCategory(null);
+          }}
         />
       )}
     </div>
   );
 }
 
-// Компонент модального окна для создания категории
-function CategoryModal({ onClose }: { onClose: () => void }) {
-  const [categoryName, setCategoryName] = useState("");
-  const [categoryImage, setCategoryImage] = useState("");
+// Компонент модального окна для создания/редактирования категории
+function CategoryModal({ category, onClose }: { category?: RecipeCategory | null; onClose: () => void }) {
+  const [categoryName, setCategoryName] = useState(category?.name || "");
+  const [categoryImage, setCategoryImage] = useState(category?.imageUrl || "");
+  const [sortOrder, setSortOrder] = useState(category?.sortOrder?.toString() || "1");
   const queryClient = useQueryClient();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -285,13 +340,16 @@ function CategoryModal({ onClose }: { onClose: () => void }) {
     if (!categoryName.trim()) return;
 
     try {
-      const response = await fetch('/api/recipe-categories', {
-        method: 'POST',
+      const url = category ? `/api/recipe-categories/${category.id}` : '/api/recipe-categories';
+      const method = category ? 'PATCH' : 'POST';
+      
+      const response = await fetch(url, {
+        method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: categoryName,
           imageUrl: categoryImage || "https://images.unsplash.com/photo-1551538827-9c037cb4f32a?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&h=200",
-          sortOrder: 1,
+          sortOrder: parseInt(sortOrder) || 1,
           isActive: true,
         }),
       });
@@ -301,7 +359,7 @@ function CategoryModal({ onClose }: { onClose: () => void }) {
         onClose();
       }
     } catch (error) {
-      console.error('Error creating category:', error);
+      console.error('Error saving category:', error);
     }
   };
 
@@ -309,7 +367,7 @@ function CategoryModal({ onClose }: { onClose: () => void }) {
     <Dialog open={true} onOpenChange={onClose}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Добавить категорию</DialogTitle>
+          <DialogTitle>{category ? "Редактировать категорию" : "Добавить категорию"}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
@@ -332,6 +390,18 @@ function CategoryModal({ onClose }: { onClose: () => void }) {
               type="url"
             />
           </div>
+          <div>
+            <Label htmlFor="sortOrder">Приоритет (порядок отображения)</Label>
+            <Input
+              id="sortOrder"
+              type="number"
+              value={sortOrder}
+              onChange={(e) => setSortOrder(e.target.value)}
+              placeholder="1"
+              min="1"
+              required
+            />
+          </div>
           <div className="flex gap-2">
             <Button
               type="button"
@@ -345,7 +415,7 @@ function CategoryModal({ onClose }: { onClose: () => void }) {
               type="submit"
               className="flex-1 bg-primary-500 hover:bg-primary-600"
             >
-              Добавить
+              {category ? "Обновить" : "Добавить"}
             </Button>
           </div>
         </form>
