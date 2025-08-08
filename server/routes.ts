@@ -49,6 +49,103 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // User management routes (manager only)
+  
+  // Get users by venue
+  app.get("/api/users/venue/:venueId", async (req, res) => {
+    try {
+      const { venueId } = req.params;
+      const users = await storage.getUsersByVenue(venueId);
+      res.json(users);
+    } catch (error) {
+      console.error("Error fetching users by venue:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Create new user (manager only)
+  app.post("/api/users", async (req, res) => {
+    try {
+      const { fullName, pin, role, venueId } = req.body;
+      
+      if (!fullName || !pin || !venueId) {
+        return res.status(400).json({ error: "ФИО, PIN-код и заведение обязательны" });
+      }
+
+      if (pin.length !== 4 || !/^\d{4}$/.test(pin)) {
+        return res.status(400).json({ error: "PIN-код должен состоять из 4 цифр" });
+      }
+
+      // Check if PIN already exists
+      const existingUser = await storage.getUserByPin(pin);
+      if (existingUser) {
+        return res.status(400).json({ error: "Пользователь с таким PIN-кодом уже существует" });
+      }
+
+      const pinHash = await bcrypt.hash(pin, 10);
+      
+      const userData = {
+        username: `user_${Date.now()}`, // Generate unique username
+        fullName: fullName.trim(),
+        pinHash,
+        role: role || "bartender",
+        venueId,
+        isActive: true,
+      };
+
+      const user = await storage.createUser(userData);
+      
+      // Return user without sensitive data
+      const { pinHash: _, ...userWithoutPin } = user;
+      res.json(userWithoutPin);
+    } catch (error) {
+      console.error("Error creating user:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Update user (manager only)
+  app.patch("/api/users/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { fullName, role, venueId, isActive } = req.body;
+      
+      const updated = await storage.updateUser(id, {
+        fullName,
+        role,
+        venueId,
+        isActive,
+      });
+      
+      if (!updated) {
+        return res.status(404).json({ error: "Пользователь не найден" });
+      }
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating user:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Deactivate user (manager only)
+  app.delete("/api/users/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      
+      const updated = await storage.updateUser(id, { isActive: false });
+      
+      if (!updated) {
+        return res.status(404).json({ error: "Пользователь не найден" });
+      }
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deactivating user:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   // Recipe categories
   app.get("/api/recipe-categories", async (req, res) => {
     try {

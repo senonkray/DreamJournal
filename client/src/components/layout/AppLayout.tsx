@@ -8,14 +8,7 @@ import { ProductsPage } from "@/pages/ProductsPage";
 import { StopListPage } from "@/pages/StopListPage";
 import { SchedulePage } from "@/pages/SchedulePage";
 import { SettingsPage } from "@/pages/SettingsPage";
-
-const NAVIGATION_ITEMS = [
-  { id: "recipes", label: "Техкарты", icon: "local_bar" },
-  { id: "products", label: "Продукция", icon: "inventory_2" },
-  { id: "stoplist", label: "Стоп-лист", icon: "block" },
-  { id: "schedule", label: "График", icon: "calendar_today" },
-  { id: "settings", label: "Настройки", icon: "settings" },
-];
+import { StaffPage } from "@/pages/StaffPage";
 
 export function AppLayout() {
   const { user, isLoading } = useAuth();
@@ -38,6 +31,23 @@ export function AppLayout() {
     return <PINAuth onSuccess={() => setShowAuth(false)} />;
   }
 
+  // Navigation items vary by role
+  const getNavigationItems = () => {
+    const baseItems = [
+      { id: "recipes", label: "Техкарты", icon: "local_bar" },
+      { id: "products", label: "Продукция", icon: "inventory_2" },
+      { id: "stoplist", label: "Стоп-лист", icon: "block" },
+      { id: "schedule", label: "График", icon: "calendar_today" },
+    ];
+
+    if (user?.role === "manager") {
+      baseItems.push({ id: "staff", label: "Персонал", icon: "people" });
+    }
+
+    baseItems.push({ id: "settings", label: "Настройки", icon: "settings" });
+    return baseItems;
+  };
+
   const renderTabContent = () => {
     switch (activeTab) {
       case "recipes":
@@ -48,6 +58,8 @@ export function AppLayout() {
         return <StopListPage />;
       case "schedule":
         return <SchedulePage />;
+      case "staff":
+        return <StaffPage />;
       case "settings":
         return <SettingsPage />;
       default:
@@ -97,7 +109,7 @@ export function AppLayout() {
 
       {/* Bottom Navigation */}
       <BottomNavigation 
-        items={NAVIGATION_ITEMS}
+        items={getNavigationItems()}
         activeTab={activeTab}
         onTabChange={setActiveTab}
       />

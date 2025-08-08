@@ -15,6 +15,7 @@ export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   getUserByPin(pin: string): Promise<User | undefined>;
+  getUsersByVenue(venueId: string): Promise<User[]>;
   createUser(user: InsertUser): Promise<User>;
   updateUser(id: string, updates: Partial<InsertUser>): Promise<User | undefined>;
 
@@ -101,7 +102,7 @@ export class DatabaseStorage implements IStorage {
         eq(users.venueId, venueId),
         eq(users.isActive, true)
       ))
-      .orderBy(asc(users.nickname));
+      .orderBy(asc(users.fullName));
   }
 
   async getVenues(): Promise<Venue[]> {
@@ -143,7 +144,7 @@ export class DatabaseStorage implements IStorage {
     
     // Then delete the category
     const result = await db.delete(recipeCategories).where(eq(recipeCategories.id, id));
-    return result.rowCount > 0;
+    return (result.rowCount || 0) > 0;
   }
 
   async getRecipesByCategory(categoryId: string): Promise<Recipe[]> {
