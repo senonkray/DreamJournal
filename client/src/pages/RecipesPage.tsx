@@ -1,13 +1,15 @@
 import React, { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { RecipeDetailModal } from "@/components/modals/RecipeDetailModal";
+import { RecipeModal } from "@/components/modals/RecipeModal";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { RecipeCategory, Recipe } from "@shared/schema";
 
 export function RecipesPage() {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
   const [showAddRecipeModal, setShowAddRecipeModal] = useState(false);
 
@@ -141,20 +143,15 @@ export function RecipesPage() {
         />
       )}
 
-      {/* Add Recipe Modal placeholder */}
-      {showAddRecipeModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white dark:bg-gray-800 rounded-xl p-6 max-w-md w-full">
-            <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">Добавить техкарту</h3>
-            <p className="text-gray-600 dark:text-gray-400 mb-4">
-              Функциональность добавления техкарт будет реализована в следующей версии.
-            </p>
-            <Button onClick={() => setShowAddRecipeModal(false)} className="w-full">
-              Закрыть
-            </Button>
-          </div>
-        </div>
-      )}
+      {/* Add Recipe Modal */}
+      <RecipeModal
+        isOpen={showAddRecipeModal}
+        onClose={() => setShowAddRecipeModal(false)}
+        onSuccess={() => {
+          // Refresh categories to show new recipes
+          queryClient.invalidateQueries({ queryKey: ["/api/recipe-categories"] });
+        }}
+      />
     </div>
   );
 }

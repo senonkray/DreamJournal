@@ -136,14 +136,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createRecipe(recipe: InsertRecipe): Promise<Recipe> {
-    // Ensure proper typing for JSONB array fields
-    const recipeData = {
-      ...recipe,
-      instructions: recipe.instructions || [],
-      ingredients: recipe.ingredients || [],
-      venueIds: recipe.venueIds || []
-    };
-    const [newRecipe] = await db.insert(recipes).values(recipeData).returning();
+    const [newRecipe] = await db.insert(recipes).values([recipe]).returning();
     return newRecipe;
   }
 
@@ -182,7 +175,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createProduct(product: InsertProduct): Promise<Product> {
-    const [newProduct] = await db.insert(products).values(product).returning();
+    const [newProduct] = await db.insert(products).values([product]).returning();
     return newProduct;
   }
 
@@ -216,7 +209,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createProductMovement(movement: InsertProductMovement): Promise<ProductMovement> {
-    const [newMovement] = await db.insert(productMovements).values(movement).returning();
+    const [newMovement] = await db.insert(productMovements).values([movement]).returning();
     return newMovement;
   }
 
@@ -274,7 +267,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createSchedule(schedule: InsertSchedule): Promise<Schedule> {
-    const [newSchedule] = await db.insert(schedules).values(schedule).returning();
+    const [newSchedule] = await db.insert(schedules).values([schedule]).returning();
     return newSchedule;
   }
 
@@ -290,7 +283,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createNotification(notification: InsertNotification): Promise<Notification> {
-    const [newNotification] = await db.insert(notifications).values(notification).returning();
+    const [newNotification] = await db.insert(notifications).values([notification]).returning();
     return newNotification;
   }
 
@@ -304,7 +297,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createProductInventory(inventory: InsertProductInventory): Promise<ProductInventory> {
-    const [newInventory] = await db.insert(productInventory).values(inventory).returning();
+    const [newInventory] = await db.insert(productInventory).values([inventory]).returning();
     return newInventory;
   }
 }

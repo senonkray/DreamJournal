@@ -353,6 +353,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Create new recipe (bar manager only)
+  app.post("/api/recipes", async (req, res) => {
+    try {
+      const { name, categoryId, description, instructions, ingredients, venueType, venueIds } = req.body;
+      
+      if (!name || !categoryId) {
+        return res.status(400).json({ error: "Name and category are required" });
+      }
+
+      const recipe = await storage.createRecipe({
+        name: name.trim(),
+        categoryId,
+        description: description?.trim() || null,
+        instructions: instructions || [],
+        ingredients: ingredients || [],
+        venueType: venueType || "all",
+        venueIds: venueIds || [],
+        isActive: true,
+      });
+
+      res.json(recipe);
+    } catch (error) {
+      console.error("Error creating recipe:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   // Update user profile
   app.patch("/api/users/:id", async (req, res) => {
     try {
