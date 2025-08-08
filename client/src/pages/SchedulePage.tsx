@@ -38,7 +38,7 @@ export function SchedulePage() {
   });
 
   // Загрузка расписания для конкретного бармена
-  const { data: schedules, isLoading, refetch } = useQuery<Schedule[]>({
+  const { data: schedules, isLoading } = useQuery<Schedule[]>({
     queryKey: ["/api/schedules/user", selectedBartender, "month", currentMonth],
     queryFn: async () => {
       if (!selectedBartender || selectedBartender === "all") return [];
@@ -48,7 +48,9 @@ export function SchedulePage() {
     },
     enabled: !!selectedBartender && selectedBartender !== "all",
     staleTime: 0,
-    refetchOnMount: 'always',
+    gcTime: 0, // Don't cache results
+    refetchOnMount: true,
+    refetchOnWindowFocus: true,
   });
 
   // Загрузка общего расписания всех барменов для выбранного заведения
@@ -62,6 +64,9 @@ export function SchedulePage() {
     },
     enabled: !!selectedVenue && selectedBartender === "all",
     staleTime: 0,
+    gcTime: 0, // Don't cache results
+    refetchOnMount: true,
+    refetchOnWindowFocus: true,
   });
 
   const createScheduleMutation = useMutation({
@@ -75,8 +80,20 @@ export function SchedulePage() {
       return response.json();
     },
     onSuccess: () => {
-      // Invalidate all schedule queries
+      // Invalidate all schedule queries to force refresh
       queryClient.invalidateQueries({ queryKey: ["/api/schedules"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/schedules/user"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/schedules/venue"] });
+      
+      // Clear specific cache entries
+      queryClient.removeQueries({ queryKey: ["/api/schedules/user", selectedBartender, "month", currentMonth] });
+      queryClient.removeQueries({ queryKey: ["/api/schedules/venue", selectedVenue, "month", currentMonth] });
+      
+      // Small delay to ensure data is refreshed
+      setTimeout(() => {
+        queryClient.refetchQueries({ queryKey: ["/api/schedules"] });
+      }, 100);
+      
       toast({
         title: "График обновлен",
         description: "Изменения успешно сохранены",

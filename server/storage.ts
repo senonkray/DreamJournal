@@ -276,7 +276,19 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createSchedule(schedule: InsertSchedule): Promise<Schedule> {
-    const [newSchedule] = await db.insert(schedules).values(schedule).returning();
+    // Use ON CONFLICT to update existing records instead of creating duplicates
+    const [newSchedule] = await db.insert(schedules)
+      .values(schedule)
+      .onConflictDoUpdate({
+        target: [schedules.userId, schedules.date],
+        set: {
+          shiftType: schedule.shiftType,
+          startTime: schedule.startTime,
+          endTime: schedule.endTime,
+          isApproved: schedule.isApproved,
+        }
+      })
+      .returning();
     return newSchedule;
   }
 
