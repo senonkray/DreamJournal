@@ -144,6 +144,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get all products
+  app.get("/api/products", async (req, res) => {
+    try {
+      const products = await storage.getProducts();
+      res.json(products);
+    } catch (error) {
+      console.error("Error fetching products:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   // Create new product (bar manager only)
   app.post("/api/products", async (req, res) => {
     try {
