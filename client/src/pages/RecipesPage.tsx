@@ -72,7 +72,7 @@ export function RecipesPage() {
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-xl font-bold text-gray-900 dark:text-white">Техкарты</h2>
         <div className="flex items-center space-x-2">
-          {user?.role === "bar_manager" && (
+          {user?.role === "manager" && (
             <Button
               onClick={() => setShowAddRecipeModal(true)}
               className="bg-primary-500 hover:bg-primary-600 text-white"
@@ -123,30 +123,13 @@ export function RecipesPage() {
             }}
             className="bg-white dark:bg-gray-700 rounded-xl material-shadow overflow-hidden ripple-effect hover:scale-[1.02] transition-transform"
           >
-            <img 
-              src={category.imageUrl || "/placeholder.jpg"} 
-              alt={category.name}
-              className="w-full h-32 object-cover"
-            />
-            <div className="p-3">
-              <p className="font-medium text-gray-900 dark:text-white">{category.name}</p>
-              <p className="text-sm text-gray-500 dark:text-gray-400">
-                {Math.floor(Math.random() * 20) + 5} коктейлей
-              </p>
+            <div className="h-24 bg-cover bg-center" style={{ backgroundImage: `url(${category.imageUrl})` }}>
+              <div className="h-full bg-black/30 flex items-center justify-center">
+                <h3 className="text-white font-bold text-lg">{category.name}</h3>
+              </div>
             </div>
           </button>
         ))}
-      </div>
-
-      {/* Featured Recipe */}
-      <div className="gradient-primary rounded-xl p-4 text-white">
-        <div className="flex items-center space-x-3">
-          <span className="material-icons text-2xl">star</span>
-          <div>
-            <p className="font-medium">Рецепт дня</p>
-            <p className="text-sm opacity-90">Мохито классический</p>
-          </div>
-        </div>
       </div>
 
       {/* Recipe Detail Modal */}
@@ -156,6 +139,21 @@ export function RecipesPage() {
           isOpen={!!selectedRecipe}
           onClose={() => setSelectedRecipe(null)}
         />
+      )}
+
+      {/* Add Recipe Modal placeholder */}
+      {showAddRecipeModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white dark:bg-gray-800 rounded-xl p-6 max-w-md w-full">
+            <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">Добавить техкарту</h3>
+            <p className="text-gray-600 dark:text-gray-400 mb-4">
+              Функциональность добавления техкарт будет реализована в следующей версии.
+            </p>
+            <Button onClick={() => setShowAddRecipeModal(false)} className="w-full">
+              Закрыть
+            </Button>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -207,7 +207,7 @@ export function ProductModal({ product, type, isOpen, onClose, onSuccess }: Prod
   React.useEffect(() => {
     if (type === "edit" && product) {
       setProductName(product.product.name);
-      setCategoryId(product.product.categoryId);
+      setCategoryId(product.product.categoryId || "");
       setUnit(product.product.unit);
     } else if (type === "add") {
       setProductName("");

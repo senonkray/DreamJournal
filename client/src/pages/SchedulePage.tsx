@@ -69,6 +69,40 @@ export function SchedulePage() {
     }
   };
 
+  const scheduleWorkDay = async (date: string, userId: string) => {
+    if (!user || user.role !== "manager") return;
+    
+    try {
+      await createScheduleMutation.mutateAsync({
+        userId,
+        venueId: user.venueId,
+        date,
+        shiftType: "work",
+        startTime: "18:00",
+        endTime: "02:00",
+        isApproved: true,
+      });
+    } catch (error) {
+      console.error("Error scheduling work day:", error);
+    }
+  };
+
+  const giveDayOff = async (date: string, userId: string) => {
+    if (!user || user.role !== "manager") return;
+    
+    try {
+      await createScheduleMutation.mutateAsync({
+        userId,
+        venueId: user.venueId,
+        date,
+        shiftType: "off",
+        isApproved: true,
+      });
+    } catch (error) {
+      console.error("Error giving day off:", error);
+    }
+  };
+
   const navigateMonth = (direction: "prev" | "next") => {
     const newDate = new Date(currentDate);
     if (direction === "prev") {
@@ -155,24 +189,57 @@ export function SchedulePage() {
         {/* Calendar Days */}
         <div className="grid grid-cols-7 gap-1">
           {calendarDays.map((day) => (
-            <Button
+            <div
               key={day.day}
-              variant="ghost"
-              onClick={() => {
-                if (!day.schedule || day.schedule.shiftType === "work") {
-                  requestDayOff(day.date);
-                }
-              }}
-              disabled={createScheduleMutation.isPending}
               className={cn(
-                "h-12 text-sm font-medium flex items-center justify-center rounded-lg ripple-effect transition-all",
+                "min-h-[60px] p-2 rounded-lg transition-all border",
                 day.schedule 
                   ? getShiftTypeClass(day.schedule.shiftType)
-                  : "bg-gray-100 dark:bg-gray-600 text-gray-900 dark:text-white hover:bg-gray-200 dark:hover:bg-gray-500"
+                  : "bg-gray-50 dark:bg-gray-600 border-gray-200 dark:border-gray-500 hover:bg-gray-100 dark:hover:bg-gray-500"
               )}
             >
-              {day.day}
-            </Button>
+              <div className="text-sm font-medium mb-1">{day.day}</div>
+              
+              {day.schedule ? (
+                <div className="text-xs">
+                  {day.schedule.shiftType === "work" ? "Работа" : 
+                   day.schedule.shiftType === "off" ? "Выходной" : 
+                   day.schedule.shiftType === "requested_off" ? "Заявка" : ""}
+                  {day.schedule.startTime && day.schedule.endTime && (
+                    <div className="mt-1">{day.schedule.startTime}-{day.schedule.endTime}</div>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-1">
+                  {user?.role === "manager" ? (
+                    <div className="flex flex-col gap-1">
+                      <button
+                        onClick={() => scheduleWorkDay(day.date, user.id)}
+                        disabled={createScheduleMutation.isPending}
+                        className="text-xs bg-primary-500 text-white px-1 py-1 rounded hover:bg-primary-600 transition-colors"
+                      >
+                        Работа
+                      </button>
+                      <button
+                        onClick={() => giveDayOff(day.date, user.id)}
+                        disabled={createScheduleMutation.isPending}
+                        className="text-xs bg-green-500 text-white px-1 py-1 rounded hover:bg-green-600 transition-colors"
+                      >
+                        Выходной
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => requestDayOff(day.date)}
+                      disabled={createScheduleMutation.isPending}
+                      className="text-xs bg-orange-500 text-white px-1 py-1 rounded hover:bg-orange-600 transition-colors w-full"
+                    >
+                      Запросить выходной
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
           ))}
         </div>
       </div>

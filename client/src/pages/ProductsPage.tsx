@@ -84,7 +84,7 @@ export function ProductsPage() {
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-xl font-bold text-gray-900 dark:text-white">Продукция</h2>
         <div className="flex items-center space-x-2">
-          {user?.role === "bar_manager" && (
+          {user?.role === "manager" && (
             <Button
               onClick={() => {
                 setSelectedProduct(null);
@@ -154,7 +154,7 @@ export function ProductsPage() {
               <div className="flex-1">
                 <div className="flex items-center space-x-2">
                   <p className="font-medium text-gray-900 dark:text-white">{item.product.name}</p>
-                  {user?.role === "bar_manager" && (
+                  {user?.role === "manager" && (
                     <button
                       onClick={() => openProductModal(item, "edit")}
                       className="text-gray-400 hover:text-primary-500 transition-colors"
