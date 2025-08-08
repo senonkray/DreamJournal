@@ -37,6 +37,7 @@ export function SchedulePage() {
     enabled: !!selectedVenue && user?.role === "manager",
   });
 
+  // Загрузка расписания для конкретного бармена
   const { data: schedules, isLoading, refetch } = useQuery<Schedule[]>({
     queryKey: ["/api/schedules/user", selectedBartender, "month", currentMonth],
     queryFn: async () => {
@@ -48,6 +49,19 @@ export function SchedulePage() {
     enabled: !!selectedBartender && selectedBartender !== "all",
     staleTime: 0,
     refetchOnMount: 'always',
+  });
+
+  // Загрузка общего расписания всех барменов для выбранного заведения
+  const { data: allSchedules } = useQuery<Schedule[]>({
+    queryKey: ["/api/schedules/venue", selectedVenue, "month", currentMonth],
+    queryFn: async () => {
+      if (!selectedVenue || selectedBartender !== "all") return [];
+      const response = await fetch(`/api/schedules/venue/${selectedVenue}?month=${currentMonth}`);
+      if (!response.ok) throw new Error('Failed to fetch venue schedules');
+      return response.json();
+    },
+    enabled: !!selectedVenue && selectedBartender === "all",
+    staleTime: 0,
   });
 
   const createScheduleMutation = useMutation({
@@ -63,8 +77,6 @@ export function SchedulePage() {
     onSuccess: () => {
       // Invalidate all schedule queries
       queryClient.invalidateQueries({ queryKey: ["/api/schedules"] });
-      // Force refetch of current data
-      refetch();
       toast({
         title: "График обновлен",
         description: "Изменения успешно сохранены",
@@ -125,18 +137,49 @@ export function SchedulePage() {
     const firstDay = new Date(year, month, 1);
     const lastDay = new Date(year, month + 1, 0);
     const daysInMonth = lastDay.getDate();
+    const startDayOfWeek = (firstDay.getDay() + 6) % 7; // Понедельник = 0
     
-    return Array.from({ length: daysInMonth }, (_, i) => {
-      const day = i + 1;
-      const date = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-      const schedule = schedules?.find((s: Schedule) => s.date === date);
+    const calendarDays = [];
+    
+    // Добавляем пустые дни для правильного позиционирования
+    for (let i = 0; i < startDayOfWeek; i++) {
+      calendarDays.push({
+        day: null,
+        date: '',
+        schedule: null,
+        allSchedules: [],
+        isEmpty: true,
+      });
+    }
+    
+    // Создаем дни месяца
+    for (let i = 1; i <= daysInMonth; i++) {
+      const date = `${year}-${String(month + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
       
-      return {
-        day,
-        date,
-        schedule,
-      };
-    });
+      if (selectedBartender === "all") {
+        // Для общего графика показываем все расписания на этот день
+        const daySchedules = allSchedules?.filter((s: Schedule) => s.date === date) || [];
+        calendarDays.push({
+          day: i,
+          date,
+          schedule: null,
+          allSchedules: daySchedules,
+          isEmpty: false,
+        });
+      } else {
+        // Для конкретного бармена показываем его расписание
+        const schedule = schedules?.find((s: Schedule) => s.date === date);
+        calendarDays.push({
+          day: i,
+          date,
+          schedule,
+          allSchedules: [],
+          isEmpty: false,
+        });
+      }
+    }
+    
+    return calendarDays;
   };
 
   const navigateMonth = (direction: "prev" | "next") => {
@@ -205,7 +248,7 @@ export function SchedulePage() {
     );
   }
 
-  const calendarDays = generateCalendarDays();
+  // Удаляем переменную calendarDays, так как теперь используем функцию напрямую
   const monthNames = [
     "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
     "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"
@@ -293,35 +336,56 @@ export function SchedulePage() {
 
         {/* Calendar Days */}
         <div className="grid grid-cols-7 gap-1">
-          {calendarDays.map((day) => (
-            <button
-              key={day.day}
-              onClick={() => handleDayClick(day.date)}
-              disabled={user?.role !== "manager" || !selectedBartender || selectedBartender === "all"}
-              className={cn(
-                "min-h-[60px] p-2 rounded-lg transition-all border cursor-pointer",
-                day.schedule 
-                  ? getShiftTypeClass(day.schedule.shiftType)
-                  : "bg-gray-50 dark:bg-gray-600 border-gray-200 dark:border-gray-500 hover:bg-gray-100 dark:hover:bg-gray-500",
-                (user?.role !== "manager" || !selectedBartender || selectedBartender === "all") && "cursor-not-allowed opacity-50"
-              )}
-            >
-              <div className="text-sm font-medium mb-1">{day.day}</div>
-              
-              {day.schedule ? (
-                <div className="text-xs">
-                  {getShiftTypeName(day.schedule.shiftType)}
-                  {day.schedule.startTime && day.schedule.endTime && (
-                    <div className="mt-1">{day.schedule.startTime}-{day.schedule.endTime}</div>
-                  )}
-                </div>
-              ) : (
-                <div className="text-xs text-gray-400">
-                  {user?.role === "manager" && selectedBartender && selectedBartender !== "all" ? "Нажмите для настройки" : ""}
-                </div>
-              )}
-            </button>
-          ))}
+          {generateCalendarDays().map((day, index) => {
+            if (day.isEmpty) {
+              return <div key={`empty-${index}`} className="min-h-[60px]"></div>;
+            }
+
+            return (
+              <button
+                key={`day-${day.date}`}
+                onClick={() => handleDayClick(day.date)}
+                disabled={user?.role !== "manager" || !selectedBartender || selectedBartender === "all"}
+                className={cn(
+                  "min-h-[60px] p-2 rounded-lg transition-all border cursor-pointer",
+                  day.schedule 
+                    ? getShiftTypeClass(day.schedule.shiftType)
+                    : day.allSchedules && day.allSchedules.length > 0
+                    ? "bg-blue-100 dark:bg-blue-800 border-blue-200 dark:border-blue-600 text-blue-900 dark:text-blue-100"
+                    : "bg-gray-50 dark:bg-gray-600 border-gray-200 dark:border-gray-500 hover:bg-gray-100 dark:hover:bg-gray-500",
+                  (user?.role !== "manager" || !selectedBartender || selectedBartender === "all") && "cursor-not-allowed opacity-50"
+                )}
+              >
+                <div className="text-sm font-medium mb-1">{day.day}</div>
+                
+                {/* Для конкретного бармена */}
+                {day.schedule ? (
+                  <div className="text-xs">
+                    {getShiftTypeName(day.schedule.shiftType)}
+                    {day.schedule.startTime && day.schedule.endTime && (
+                      <div className="mt-1">{day.schedule.startTime}-{day.schedule.endTime}</div>
+                    )}
+                  </div>
+                ) : selectedBartender === "all" && day.allSchedules && day.allSchedules.length > 0 ? (
+                  /* Для общего графика - показываем имена всех работающих барменов */
+                  <div className="text-xs overflow-hidden">
+                    {day.allSchedules.map((schedule: Schedule, schedIndex: number) => {
+                      const bartender = bartenders?.find(b => b.id === schedule.userId);
+                      return (
+                        <div key={`${day.date}-${schedIndex}`} className="truncate leading-tight">
+                          {bartender?.nickname}: {getShiftTypeName(schedule.shiftType)}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="text-xs text-gray-400">
+                    {user?.role === "manager" && selectedBartender && selectedBartender !== "all" ? "Нажмите для настройки" : ""}
+                  </div>
+                )}
+              </button>
+            );
+          })}
         </div>
       </div>
 
