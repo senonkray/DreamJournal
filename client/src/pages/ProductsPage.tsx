@@ -20,8 +20,8 @@ export function ProductsPage() {
   const [modalType, setModalType] = useState<"arrival" | "writeoff" | null>(null);
 
   const { data: inventory, isLoading } = useQuery<ProductWithInventory[]>({
-    queryKey: ["/api/inventory", user?.venueId || "default"],
-    enabled: !!user,
+    queryKey: ["/api/inventory", user?.venueId],
+    enabled: !!user?.venueId,
   });
 
   const { data: categories } = useQuery<ProductCategory[]>({
@@ -30,7 +30,8 @@ export function ProductsPage() {
 
   const toggleProductMutation = useMutation({
     mutationFn: async ({ productId, isAvailable }: { productId: string; isAvailable: boolean }) => {
-      const response = await fetch(`/api/inventory/${productId}/venue/${user?.venueId || "default"}`, {
+      if (!user?.venueId) throw new Error("No venue selected");
+      const response = await fetch(`/api/inventory/${productId}/venue/${user.venueId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ isAvailable }),
@@ -43,59 +44,8 @@ export function ProductsPage() {
     },
   });
 
-  const defaultProducts: ProductWithInventory[] = [
-    {
-      id: "1",
-      productId: "1",
-      venueId: user?.venueId || "default",
-      currentStock: 2500,
-      isAvailable: true,
-      lastUpdated: new Date(),
-      product: {
-        id: "1",
-        name: "Водка Абсолют",
-        categoryId: "1",
-        unit: "мл",
-        isActive: true,
-        createdAt: new Date(),
-      },
-      category: {
-        id: "1",
-        name: "Крепкий алкоголь",
-        sortOrder: 1,
-        isActive: true,
-      },
-    },
-    {
-      id: "2",
-      productId: "2",
-      venueId: user?.venueId || "default",
-      currentStock: 0,
-      isAvailable: false,
-      lastUpdated: new Date(),
-      product: {
-        id: "2",
-        name: "Сок апельсиновый",
-        categoryId: "2",
-        unit: "мл",
-        isActive: true,
-        createdAt: new Date(),
-      },
-      category: {
-        id: "2",
-        name: "Соки",
-        sortOrder: 2,
-        isActive: true,
-      },
-    },
-  ];
-
-  const displayInventory = inventory?.length ? inventory : defaultProducts;
-  const displayCategories = categories?.length ? categories : [
-    { id: "1", name: "Крепкий алкоголь", sortOrder: 1, isActive: true },
-    { id: "2", name: "Соки", sortOrder: 2, isActive: true },
-    { id: "3", name: "Сиропы", sortOrder: 3, isActive: true },
-  ];
+  const displayInventory = inventory || [];
+  const displayCategories = categories || [];
 
   const filteredProducts = displayInventory.filter((item) => {
     const matchesSearch = item.product.name.toLowerCase().includes(searchQuery.toLowerCase());
@@ -133,32 +83,33 @@ export function ProductsPage() {
     <div className="p-4">
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-xl font-bold text-gray-900 dark:text-white">Продукция</h2>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="p-2 bg-primary-50 dark:bg-gray-700 rounded-lg"
-        >
-          <span className="material-icons text-primary-500 dark:text-white">search</span>
-        </Button>
+        <div className="bg-primary-500 rounded-lg p-2">
+          <span className="material-icons text-white">inventory_2</span>
+        </div>
       </div>
 
-      {/* Search */}
-      <Input
-        type="text"
-        placeholder="Поиск продуктов..."
-        value={searchQuery}
-        onChange={(e) => setSearchQuery(e.target.value)}
-        className="mb-4"
-      />
+      {/* Search Bar */}
+      <div className="relative mb-4">
+        <Input
+          type="text"
+          placeholder="Поиск продуктов..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="pl-10 bg-white dark:bg-gray-700 border-gray-200 dark:border-gray-600"
+        />
+        <span className="material-icons absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 text-xl">
+          search
+        </span>
+      </div>
 
-      {/* Category Tabs */}
-      <div className="flex space-x-1 mb-4 bg-gray-100 dark:bg-gray-700 rounded-lg p-1 overflow-x-auto">
+      {/* Category Filter */}
+      <div className="flex space-x-2 mb-4 overflow-x-auto">
         <button
           onClick={() => setSelectedCategory("all")}
           className={cn(
-            "flex-shrink-0 py-2 px-3 text-sm font-medium rounded-md transition-colors",
+            "px-4 py-2 rounded-lg font-medium transition-colors whitespace-nowrap",
             selectedCategory === "all"
-              ? "text-white bg-primary-500"
+              ? "bg-primary-500 text-white"
               : "text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
           )}
         >
@@ -169,9 +120,9 @@ export function ProductsPage() {
             key={category.id}
             onClick={() => setSelectedCategory(category.id)}
             className={cn(
-              "flex-shrink-0 py-2 px-3 text-sm font-medium rounded-md transition-colors",
+              "px-4 py-2 rounded-lg font-medium transition-colors whitespace-nowrap",
               selectedCategory === category.id
-                ? "text-white bg-primary-500"
+                ? "bg-primary-500 text-white"
                 : "text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
             )}
           >
@@ -244,6 +195,11 @@ export function ProductsPage() {
           type={modalType}
           isOpen={!!selectedProduct && !!modalType}
           onClose={() => {
+            setSelectedProduct(null);
+            setModalType(null);
+          }}
+          onSuccess={() => {
+            queryClient.invalidateQueries({ queryKey: ["/api/inventory"] });
             setSelectedProduct(null);
             setModalType(null);
           }}
