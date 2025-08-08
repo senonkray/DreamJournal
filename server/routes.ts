@@ -126,7 +126,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Update user profile (any authenticated user can update their own profile)
   app.patch("/api/users/profile", async (req, res) => {
     try {
-      const { nickname, fullName } = req.body;
+      const { nickname, fullName, dateOfBirth } = req.body;
       
       // Get current user from session (assuming we have session middleware)
       // For now, we'll use a simple approach - the client should send the userId
@@ -140,6 +140,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const updates: any = {};
       if (nickname !== undefined) updates.nickname = nickname.trim() || null;
       if (fullName !== undefined) updates.fullName = fullName.trim();
+      if (dateOfBirth !== undefined) updates.dateOfBirth = dateOfBirth.trim() || null;
       
       if (Object.keys(updates).length === 0) {
         return res.status(400).json({ error: "Нет данных для обновления" });

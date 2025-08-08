@@ -13,6 +13,7 @@ export const users = pgTable("users", {
   role: text("role", { enum: ["bartender", "manager"] }).notNull().default("bartender"),
   venueId: uuid("venue_id").references(() => venues.id),
   avatarUrl: text("avatar_url"),
+  dateOfBirth: text("date_of_birth"), // YYYY-MM-DD format
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").notNull().default(sql`now()`),
 });

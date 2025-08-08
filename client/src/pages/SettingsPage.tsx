@@ -45,6 +45,13 @@ export function SettingsPage() {
           </div>
           
           <div className="flex items-center justify-between">
+            <span className="text-gray-600 dark:text-gray-300">Дата рождения:</span>
+            <span className="font-medium text-gray-900 dark:text-white">
+              {user.dateOfBirth ? new Date(user.dateOfBirth).toLocaleDateString('ru-RU') : "Не указана"}
+            </span>
+          </div>
+          
+          <div className="flex items-center justify-between">
             <span className="text-gray-600 dark:text-gray-300">Роль:</span>
             <span className="font-medium text-gray-900 dark:text-white">
               {user.role === "manager" ? "Менеджер" : "Бармен"}
@@ -116,10 +123,11 @@ function EditProfileDialog({ user, onSuccess }: { user: any; onSuccess: () => vo
   const [isOpen, setIsOpen] = useState(false);
   const [fullName, setFullName] = useState(user.fullName);
   const [nickname, setNickname] = useState(user.nickname || "");
+  const [dateOfBirth, setDateOfBirth] = useState(user.dateOfBirth || "");
   const [error, setError] = useState("");
 
   const updateProfileMutation = useMutation({
-    mutationFn: async (data: { fullName: string; nickname: string; userId: string }) => {
+    mutationFn: async (data: { fullName: string; nickname: string; dateOfBirth: string; userId: string }) => {
       const response = await fetch("/api/users/profile", {
         method: "PATCH",
         headers: {
@@ -158,6 +166,7 @@ function EditProfileDialog({ user, onSuccess }: { user: any; onSuccess: () => vo
     updateProfileMutation.mutate({
       fullName: fullName.trim(),
       nickname: nickname.trim(),
+      dateOfBirth: dateOfBirth.trim(),
       userId: user.id,
     });
   };
@@ -210,6 +219,20 @@ function EditProfileDialog({ user, onSuccess }: { user: any; onSuccess: () => vo
             </p>
           </div>
 
+          <div>
+            <Label htmlFor="edit-dateOfBirth">Дата рождения</Label>
+            <Input
+              id="edit-dateOfBirth"
+              type="date"
+              value={dateOfBirth}
+              onChange={(e) => setDateOfBirth(e.target.value)}
+              disabled={updateProfileMutation.isPending}
+            />
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+              Дата рождения используется для поздравлений
+            </p>
+          </div>
+
           <div className="flex space-x-2 pt-4">
             <Button 
               type="submit" 
@@ -225,6 +248,7 @@ function EditProfileDialog({ user, onSuccess }: { user: any; onSuccess: () => vo
                 setIsOpen(false);
                 setFullName(user.fullName);
                 setNickname(user.nickname || "");
+                setDateOfBirth(user.dateOfBirth || "");
                 setError("");
               }}
               disabled={updateProfileMutation.isPending}

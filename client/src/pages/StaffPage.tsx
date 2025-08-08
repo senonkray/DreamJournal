@@ -153,9 +153,25 @@ export function StaffPage() {
                           {member.role === "manager" ? "Менеджер" : "Бармен"}
                         </Badge>
                       </div>
-                      <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                        Добавлен: {new Date(member.createdAt).toLocaleDateString('ru-RU')}
-                      </p>
+                      <div className="space-y-1 mt-1">
+                        {member.nickname && (
+                          <p className="text-sm text-gray-600 dark:text-gray-300">
+                            Никнейм: "{member.nickname}"
+                          </p>
+                        )}
+                        {member.dateOfBirth && (
+                          <p className="text-sm text-gray-500 dark:text-gray-400 flex items-center">
+                            <span className="material-icons text-sm mr-1">cake</span>
+                            {new Date(member.dateOfBirth).toLocaleDateString('ru-RU', { 
+                              day: 'numeric', 
+                              month: 'long' 
+                            })}
+                          </p>
+                        )}
+                        <p className="text-sm text-gray-500 dark:text-gray-400">
+                          Добавлен: {new Date(member.createdAt).toLocaleDateString('ru-RU')}
+                        </p>
+                      </div>
                     </div>
                     
                     {/* Delete Button */}
