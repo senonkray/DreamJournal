@@ -17,7 +17,7 @@ export function SchedulePage() {
   const queryClient = useQueryClient();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedVenue, setSelectedVenue] = useState<string>(user?.venueId || "");
-  const [selectedBartender, setSelectedBartender] = useState<string>(user?.role === "bartender" ? user.id : "");
+  const [selectedBartender, setSelectedBartender] = useState<string>(user?.role === "bartender" ? user.id : "all");
   const [showDayModal, setShowDayModal] = useState(false);
   const [modalDate, setModalDate] = useState<string>("");
   const [shiftType, setShiftType] = useState<string>("");
@@ -39,7 +39,7 @@ export function SchedulePage() {
 
   const { data: schedules, isLoading } = useQuery<Schedule[]>({
     queryKey: ["/api/schedules/user", selectedBartender, currentMonth],
-    enabled: !!selectedBartender,
+    enabled: !!selectedBartender && selectedBartender !== "all",
   });
 
   const createScheduleMutation = useMutation({
@@ -71,7 +71,7 @@ export function SchedulePage() {
   };
 
   const handleDayClick = (date: string) => {
-    if (!selectedBartender || user?.role !== "manager") return;
+    if (!selectedBartender || selectedBartender === "all" || user?.role !== "manager") return;
     setModalDate(date);
     setShowDayModal(true);
   };
@@ -257,7 +257,7 @@ export function SchedulePage() {
                 <SelectValue placeholder="Выберите бармена" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">Общий график</SelectItem>
+                <SelectItem value="all">Общий график</SelectItem>
                 {bartenders?.map((bartender) => (
                   <SelectItem key={bartender.id} value={bartender.id}>
                     {bartender.nickname} ({bartender.role})
@@ -286,13 +286,13 @@ export function SchedulePage() {
             <button
               key={day.day}
               onClick={() => handleDayClick(day.date)}
-              disabled={user?.role !== "manager" || !selectedBartender}
+              disabled={user?.role !== "manager" || !selectedBartender || selectedBartender === "all"}
               className={cn(
                 "min-h-[60px] p-2 rounded-lg transition-all border cursor-pointer",
                 day.schedule 
                   ? getShiftTypeClass(day.schedule.shiftType)
                   : "bg-gray-50 dark:bg-gray-600 border-gray-200 dark:border-gray-500 hover:bg-gray-100 dark:hover:bg-gray-500",
-                (user?.role !== "manager" || !selectedBartender) && "cursor-not-allowed opacity-50"
+                (user?.role !== "manager" || !selectedBartender || selectedBartender === "all") && "cursor-not-allowed opacity-50"
               )}
             >
               <div className="text-sm font-medium mb-1">{day.day}</div>
@@ -306,7 +306,7 @@ export function SchedulePage() {
                 </div>
               ) : (
                 <div className="text-xs text-gray-400">
-                  {user?.role === "manager" && selectedBartender ? "Нажмите для настройки" : ""}
+                  {user?.role === "manager" && selectedBartender && selectedBartender !== "all" ? "Нажмите для настройки" : ""}
                 </div>
               )}
             </button>
