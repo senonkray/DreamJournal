@@ -17,7 +17,7 @@ export function ProductsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedProduct, setSelectedProduct] = useState<ProductWithInventory | null>(null);
-  const [modalType, setModalType] = useState<"arrival" | "writeoff" | null>(null);
+  const [modalType, setModalType] = useState<"arrival" | "writeoff" | "add" | "edit" | null>(null);
 
   const { data: inventory, isLoading } = useQuery<ProductWithInventory[]>({
     queryKey: ["/api/inventory", user?.venueId],
@@ -57,7 +57,7 @@ export function ProductsPage() {
     toggleProductMutation.mutate({ productId, isAvailable });
   };
 
-  const openProductModal = (product: ProductWithInventory, type: "arrival" | "writeoff") => {
+  const openProductModal = (product: ProductWithInventory | null, type: "arrival" | "writeoff" | "add" | "edit") => {
     setSelectedProduct(product);
     setModalType(type);
   };
@@ -83,8 +83,23 @@ export function ProductsPage() {
     <div className="p-4">
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-xl font-bold text-gray-900 dark:text-white">Продукция</h2>
-        <div className="bg-primary-500 rounded-lg p-2">
-          <span className="material-icons text-white">inventory_2</span>
+        <div className="flex items-center space-x-2">
+          {user?.role === "bar_manager" && (
+            <Button
+              onClick={() => {
+                setSelectedProduct(null);
+                setModalType("add");
+              }}
+              className="bg-primary-500 hover:bg-primary-600 text-white"
+              size="sm"
+            >
+              <span className="material-icons text-sm mr-1">add</span>
+              Добавить
+            </Button>
+          )}
+          <div className="bg-primary-500 rounded-lg p-2">
+            <span className="material-icons text-white">inventory_2</span>
+          </div>
         </div>
       </div>
 
@@ -137,7 +152,17 @@ export function ProductsPage() {
           <div key={item.id} className="bg-white dark:bg-gray-700 rounded-xl p-4 material-shadow">
             <div className="flex items-center justify-between">
               <div className="flex-1">
-                <p className="font-medium text-gray-900 dark:text-white">{item.product.name}</p>
+                <div className="flex items-center space-x-2">
+                  <p className="font-medium text-gray-900 dark:text-white">{item.product.name}</p>
+                  {user?.role === "bar_manager" && (
+                    <button
+                      onClick={() => openProductModal(item, "edit")}
+                      className="text-gray-400 hover:text-primary-500 transition-colors"
+                    >
+                      <span className="material-icons text-sm">edit</span>
+                    </button>
+                  )}
+                </div>
                 <p className="text-sm text-gray-500 dark:text-gray-400">{item.category.name}</p>
                 <p className={cn(
                   "text-xs mt-1",

@@ -1,11 +1,15 @@
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/useAuth";
 import { RecipeDetailModal } from "@/components/modals/RecipeDetailModal";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { RecipeCategory, Recipe } from "@shared/schema";
 
 export function RecipesPage() {
+  const { user } = useAuth();
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
+  const [showAddRecipeModal, setShowAddRecipeModal] = useState(false);
 
   const { data: categories, isLoading: categoriesLoading } = useQuery<RecipeCategory[]>({
     queryKey: ["/api/recipe-categories"],
@@ -65,7 +69,24 @@ export function RecipesPage() {
 
   return (
     <div className="p-4">
-      <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4">Техкарты</h2>
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-xl font-bold text-gray-900 dark:text-white">Техкарты</h2>
+        <div className="flex items-center space-x-2">
+          {user?.role === "bar_manager" && (
+            <Button
+              onClick={() => setShowAddRecipeModal(true)}
+              className="bg-primary-500 hover:bg-primary-600 text-white"
+              size="sm"
+            >
+              <span className="material-icons text-sm mr-1">add</span>
+              Добавить
+            </Button>
+          )}
+          <div className="bg-primary-500 rounded-lg p-2">
+            <span className="material-icons text-white">restaurant_menu</span>
+          </div>
+        </div>
+      </div>
       
       {/* Categories Grid */}
       <div className="grid grid-cols-2 gap-4 mb-6">

@@ -144,6 +144,73 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Create new product (bar manager only)
+  app.post("/api/products", async (req, res) => {
+    try {
+      const { name, categoryId, unit, venueId, initialStock } = req.body;
+      
+      if (!name || !categoryId || !unit || !venueId) {
+        return res.status(400).json({ error: "Missing required fields" });
+      }
+
+      const product = await storage.createProduct({
+        name: name.trim(),
+        categoryId,
+        unit: unit.trim(),
+        isActive: true,
+      });
+
+      // Create initial inventory for the venue
+      if (product && initialStock > 0) {
+        await storage.createProductInventory({
+          productId: product.id,
+          venueId,
+          currentStock: initialStock,
+          isAvailable: true,
+        });
+      } else if (product) {
+        await storage.createProductInventory({
+          productId: product.id,
+          venueId,
+          currentStock: 0,
+          isAvailable: false,
+        });
+      }
+
+      res.json(product);
+    } catch (error) {
+      console.error("Error creating product:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Update product (bar manager only)
+  app.patch("/api/products/:productId", async (req, res) => {
+    try {
+      const { productId } = req.params;
+      const { name, categoryId, unit } = req.body;
+
+      if (!name || !categoryId || !unit) {
+        return res.status(400).json({ error: "Missing required fields" });
+      }
+
+      const updated = await storage.updateProduct(productId, {
+        name: name.trim(),
+        categoryId,
+        unit: unit.trim(),
+      });
+
+      if (!updated) {
+        return res.status(404).json({ error: "Product not found" });
+      }
+
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating product:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
   // Create product movement (arrival/writeoff)
   app.post("/api/movements", async (req, res) => {
     try {

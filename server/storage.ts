@@ -121,12 +121,24 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createRecipe(recipe: InsertRecipe): Promise<Recipe> {
-    const [newRecipe] = await db.insert(recipes).values(recipe).returning();
+    const [newRecipe] = await db.insert(recipes).values([recipe]).returning();
     return newRecipe;
   }
 
   async updateRecipe(id: string, updates: Partial<InsertRecipe>): Promise<Recipe | undefined> {
-    const [recipe] = await db.update(recipes).set(updates).where(eq(recipes.id, id)).returning();
+    // Fix type issues by properly handling array fields
+    const updateData: any = { ...updates };
+    if (updateData.instructions && Array.isArray(updateData.instructions)) {
+      updateData.instructions = updateData.instructions as string[];
+    }
+    if (updateData.ingredients && Array.isArray(updateData.ingredients)) {
+      updateData.ingredients = updateData.ingredients;
+    }
+    if (updateData.venueIds && Array.isArray(updateData.venueIds)) {
+      updateData.venueIds = updateData.venueIds as string[];
+    }
+    
+    const [recipe] = await db.update(recipes).set(updateData).where(eq(recipes.id, id)).returning();
     return recipe || undefined;
   }
 
@@ -262,6 +274,16 @@ export class DatabaseStorage implements IStorage {
 
   async markNotificationRead(id: string): Promise<void> {
     await db.update(notifications).set({ isRead: true }).where(eq(notifications.id, id));
+  }
+
+  async updateProduct(id: string, updates: Partial<InsertProduct>): Promise<Product | undefined> {
+    const [product] = await db.update(products).set(updates).where(eq(products.id, id)).returning();
+    return product || undefined;
+  }
+
+  async createProductInventory(inventory: InsertProductInventory): Promise<ProductInventory> {
+    const [newInventory] = await db.insert(productInventory).values(inventory).returning();
+    return newInventory;
   }
 }
 
