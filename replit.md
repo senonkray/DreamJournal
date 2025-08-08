@@ -2,6 +2,14 @@
 
 This is a mobile-first web application for bar and staff management, specifically designed for Russian bars. The application enables bartenders and managers to handle cocktail recipes (техкарты), inventory management, stop-lists, schedules, and staff oversight. Built with React/TypeScript frontend and Express.js backend, it uses PostgreSQL with Drizzle ORM for data persistence and includes PWA capabilities for mobile usage.
 
+## Recent Changes (August 2025)
+- **Authentication System**: Implemented PIN-based login with test users (demo/1234, manager/5678, admin/9999)
+- **Database Setup**: Created PostgreSQL schema with venues, users, products, recipes, and inventory
+- **Product Management**: Real-time inventory tracking with availability toggles and stock movements
+- **Test Data**: Populated database with 3 venues, 5 products, and complete inventory system
+- **Mobile UI**: Fixed TypeScript errors and optimized mobile-first responsive design
+- **PWA Ready**: Service worker configured for offline capabilities
+
 # User Preferences
 
 Preferred communication style: Simple, everyday language.
