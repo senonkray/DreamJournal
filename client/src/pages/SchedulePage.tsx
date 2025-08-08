@@ -351,7 +351,7 @@ export function SchedulePage() {
                 <SelectItem value="all">Общий график</SelectItem>
                 {bartenders?.map((bartender) => (
                   <SelectItem key={bartender.id} value={bartender.id}>
-                    {bartender.nickname} ({bartender.role})
+                    {bartender.fullName} ({bartender.role})
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -396,17 +396,17 @@ export function SchedulePage() {
                 {/* Для конкретного бармена */}
                 {day.schedule ? (
                   <div className="text-xs text-gray-700 dark:text-gray-300">
-                    {bartenders?.find(b => b.id === selectedBartender)?.nickname || 'Бармен'}
+                    {bartenders?.find(b => b.id === selectedBartender)?.fullName || 'Бармен'}
                     {day.schedule.startTime && day.schedule.endTime && (
                       <div className="mt-1 text-xs text-gray-500">{day.schedule.startTime}-{day.schedule.endTime}</div>
                     )}
                   </div>
                 ) : selectedBartender === "all" && day.allSchedules && day.allSchedules.length > 0 ? (
-                  /* Для общего графика - показываем только имена работающих барменов */
+                  /* Для общего графика - показываем только полные имена работающих барменов */
                   <div className="text-xs overflow-hidden space-y-1">
                     {day.allSchedules.map((schedule: Schedule, schedIndex: number) => {
                       const bartender = bartenders?.find(b => b.id === schedule.userId);
-                      const displayName = bartender?.nickname || bartender?.fullName || 'Бармен';
+                      const displayName = bartender?.fullName || 'Бармен';
                       return (
                         <div key={`${day.date}-${schedIndex}`} className="truncate leading-tight text-gray-700 dark:text-gray-300 font-medium">
                           {displayName}
@@ -545,7 +545,7 @@ export function SchedulePage() {
                   const bartender = bartenders?.find(b => b.id === schedule.userId);
                   return (
                     <div key={`${schedule.id}-${index}`} className="border rounded-lg p-3 bg-gray-50 dark:bg-gray-800">
-                      <div className="font-medium text-lg">{bartender?.nickname || 'Неизвестный бармен'}</div>
+                      <div className="font-medium text-lg">{bartender?.fullName || 'Неизвестный бармен'}</div>
                       <div className="text-sm text-gray-600 dark:text-gray-400 mt-1">
                         Статус: <span className="font-medium">{getShiftTypeName(schedule.shiftType)}</span>
                       </div>
