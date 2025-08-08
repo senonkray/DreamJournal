@@ -6,6 +6,8 @@ import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import type { ProductInventory, Product, ProductCategory } from "@shared/schema";
 
@@ -19,6 +21,9 @@ export function ProductsPage() {
   const [selectedProduct, setSelectedProduct] = useState<ProductWithInventory | null>(null);
   const [modalType, setModalType] = useState<"arrival" | "writeoff" | "add" | "edit" | null>(null);
   const [expandedProduct, setExpandedProduct] = useState<string | null>(null);
+  const [showCategoryModal, setShowCategoryModal] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const { toast } = useToast();
 
   const { data: inventory, isLoading } = useQuery<ProductWithInventory[]>({
     queryKey: ["/api/inventory", user?.venueId],
@@ -45,6 +50,34 @@ export function ProductsPage() {
     },
   });
 
+  const createCategoryMutation = useMutation({
+    mutationFn: async (categoryData: { name: string; sortOrder?: number }) => {
+      const response = await fetch("/api/product-categories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(categoryData),
+      });
+      if (!response.ok) throw new Error("Failed to create category");
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/product-categories"] });
+      setShowCategoryModal(false);
+      setNewCategoryName("");
+      toast({
+        title: "Категория создана",
+        description: "Новая категория продукции успешно добавлена",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Ошибка",
+        description: "Не удалось создать категорию",
+        variant: "destructive",
+      });
+    },
+  });
+
   const displayInventory = inventory || [];
   const displayCategories = categories || [];
 
@@ -61,6 +94,22 @@ export function ProductsPage() {
   const openProductModal = (product: ProductWithInventory | null, type: "arrival" | "writeoff" | "add" | "edit") => {
     setSelectedProduct(product);
     setModalType(type);
+  };
+
+  const handleCreateCategory = () => {
+    if (!newCategoryName.trim()) {
+      toast({
+        title: "Ошибка",
+        description: "Введите название категории",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    createCategoryMutation.mutate({
+      name: newCategoryName.trim(),
+      sortOrder: (displayCategories.length + 1) * 10,
+    });
   };
 
   if (isLoading) {
@@ -86,17 +135,55 @@ export function ProductsPage() {
         <h2 className="text-xl font-bold text-gray-900 dark:text-white">Продукция</h2>
         <div className="flex items-center space-x-2">
           {user?.role === "manager" && (
-            <Button
-              onClick={() => {
-                setSelectedProduct(null);
-                setModalType("add");
-              }}
-              className="bg-primary-500 hover:bg-primary-600 text-white"
-              size="sm"
-            >
-              <span className="material-icons text-sm mr-1">add</span>
-              Добавить
-            </Button>
+            <>
+              <Dialog open={showCategoryModal} onOpenChange={setShowCategoryModal}>
+                <DialogTrigger asChild>
+                  <Button variant="outline" size="sm">
+                    📂 Категория
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Создать категорию</DialogTitle>
+                  </DialogHeader>
+                  <div className="space-y-4">
+                    <Input
+                      placeholder="Название категории"
+                      value={newCategoryName}
+                      onChange={(e) => setNewCategoryName(e.target.value)}
+                      onKeyPress={(e) => e.key === "Enter" && handleCreateCategory()}
+                    />
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        onClick={() => setShowCategoryModal(false)}
+                        className="flex-1"
+                      >
+                        Отмена
+                      </Button>
+                      <Button
+                        onClick={handleCreateCategory}
+                        disabled={createCategoryMutation.isPending}
+                        className="flex-1 bg-primary-500 hover:bg-primary-600"
+                      >
+                        {createCategoryMutation.isPending ? "Создание..." : "Создать"}
+                      </Button>
+                    </div>
+                  </div>
+                </DialogContent>
+              </Dialog>
+              <Button
+                onClick={() => {
+                  setSelectedProduct(null);
+                  setModalType("add");
+                }}
+                className="bg-primary-500 hover:bg-primary-600 text-white"
+                size="sm"
+              >
+                <span className="material-icons text-sm mr-1">add</span>
+                Добавить
+              </Button>
+            </>
           )}
           <div className="bg-primary-500 rounded-lg p-2">
             <span className="material-icons text-white">inventory_2</span>

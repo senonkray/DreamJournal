@@ -37,6 +37,9 @@ export interface IStorage {
 
   // Product categories and products
   getProductCategories(): Promise<ProductCategory[]>;
+  createProductCategory(category: InsertProductCategory): Promise<ProductCategory>;
+  updateProductCategory(id: string, updates: Partial<InsertProductCategory>): Promise<ProductCategory | undefined>;
+  deleteProductCategory(id: string): Promise<boolean>;
   getProducts(): Promise<Product[]>;
   getProduct(id: string): Promise<Product | undefined>;
   createProduct(product: InsertProduct): Promise<Product>;
@@ -201,6 +204,30 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(productCategories)
       .where(eq(productCategories.isActive, true))
       .orderBy(asc(productCategories.sortOrder));
+  }
+
+  async createProductCategory(category: InsertProductCategory): Promise<ProductCategory> {
+    const [newCategory] = await db.insert(productCategories).values(category).returning();
+    return newCategory;
+  }
+
+  async updateProductCategory(id: string, updates: Partial<InsertProductCategory>): Promise<ProductCategory | undefined> {
+    const [updated] = await db.update(productCategories)
+      .set(updates)
+      .where(eq(productCategories.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async deleteProductCategory(id: string): Promise<boolean> {
+    // First update all products in this category to have no category
+    await db.update(products)
+      .set({ categoryId: null })
+      .where(eq(products.categoryId, id));
+    
+    // Then delete the category
+    const result = await db.delete(productCategories).where(eq(productCategories.id, id));
+    return (result.rowCount || 0) > 0;
   }
 
   async getProducts(): Promise<Product[]> {

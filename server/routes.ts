@@ -3,7 +3,12 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import bcrypt from "bcrypt";
 import { z } from "zod";
-import { insertUserSchema, insertProductMovementSchema, insertScheduleSchema } from "@shared/schema";
+import { 
+  insertUserSchema, 
+  insertProductCategorySchema,
+  insertProductMovementSchema, 
+  insertScheduleSchema 
+} from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Authentication
@@ -330,6 +335,53 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(categories);
     } catch (error) {
       console.error("Error fetching product categories:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Create product category (manager only)
+  app.post("/api/product-categories", async (req, res) => {
+    try {
+      const categoryData = insertProductCategorySchema.parse(req.body);
+      const category = await storage.createProductCategory(categoryData);
+      res.json(category);
+    } catch (error) {
+      console.error("Error creating product category:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Update product category (manager only)
+  app.patch("/api/product-categories/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const updates = insertProductCategorySchema.partial().parse(req.body);
+      
+      const updated = await storage.updateProductCategory(id, updates);
+      if (!updated) {
+        return res.status(404).json({ error: "Category not found" });
+      }
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating product category:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Delete product category (manager only)
+  app.delete("/api/product-categories/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const success = await storage.deleteProductCategory(id);
+      
+      if (!success) {
+        return res.status(404).json({ error: "Category not found" });
+      }
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting product category:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });
